@@ -51,7 +51,7 @@ import type { SATDiagramParams } from "@/lib/satTypes";
 import type { CalcGraphParams } from "@/lib/factories/CalculusUtils";
 import type { ClassicalGroup } from "./EuclidEngine";
 import { TrigSVGParams } from "@/lib/types";
-import { latexToText, formatAnswer, pdfSafeText, workedSolutionLines, workedStepRows } from "@/lib/answerKey";
+import { latexToText, formatAnswer, pdfSafeText } from "@/lib/answerKey";
 import type { Presentation } from "../lib/accommodations";
 import { DEFAULT_PRESENTATION } from "../lib/accommodations";
 import { pdfFamily } from "./pdfFonts";
@@ -437,66 +437,6 @@ function createStyles(presentation: Presentation) {
     color: '#555555',
     marginTop: sp(2),
   },
-  // Worked-solution lines in the worked key styles: full reading size and
-  // near-black, since a parent or sub reads these to teach from, unlike the
-  // compact 9pt justifications on the answers-only key.
-  keyWorked: {
-    ...fam('WorksheetSerif'),
-    fontSize: fs(11),
-    color: '#222222',
-    lineHeight: 1.5,
-    marginTop: sp(2),
-  },
-  // Textbook worked-solution table (questions key style): the step in the
-  // left column, its reason in the right column, hairline between rows,
-  // and the final answer boxed, the way textbook solution manuals lay it
-  // out (Big Ideas worked examples, two-column proofs).
-  keyStepRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#dddddd',
-    paddingVertical: sp(4),
-  },
-  keyStepCell: {
-    flex: 5,
-    paddingRight: sp(10),
-  },
-  keyStepText: {
-    ...fam('WorksheetSerif'),
-    fontSize: fs(11),
-    color: '#222222',
-    lineHeight: 1.45,
-  },
-  keyReasonText: {
-    ...fam('WorksheetSerif'),
-    fontSize: fs(10),
-    fontStyle: 'italic',
-    color: '#555555',
-    lineHeight: 1.45,
-    flex: 3,
-  },
-  keyTableHead: {
-    ...fam('WorksheetSerif'),
-    fontSize: fs(8.5),
-    color: '#777777',
-    letterSpacing: 1,
-  },
-  keyAnswerBox: {
-    borderWidth: 1,
-    borderColor: '#888888',
-    backgroundColor: '#f5f5f5',
-    paddingVertical: sp(5),
-    paddingHorizontal: sp(9),
-    marginTop: sp(8),
-    alignSelf: 'flex-start',
-  },
-  // keyAnswer without its flex: 1 (that flex is for the compact key row;
-  // inside the answer box it collapses the text height).
-  keyAnswerBoxText: {
-    ...fam('WorksheetSerif'),
-    fontSize: fs(12),
-    color: '#111111',
-  },
 
   // ── Proof tables ──
   proofWorkspace: { borderWidth: 1.2, borderColor: '#8a8a8a', minHeight: 300, marginTop: 6 },
@@ -805,12 +745,6 @@ export interface PdfDocumentProps {
   standard?: string;
   /** Append an answer-key page. Defaults to true. */
   includeAnswerKey?: boolean;
-  /** Answer-key detail: 'answers' (default) prints final answers only;
-      'worked' adds each problem's worked steps under its answer, so the key
-      can be taught from as well as checked against; 'questions' reprints
-      each question (with its figure) above its worked solution and answer,
-      so the key stands alone without the worksheet beside it. */
-  keyStyle?: "answers" | "worked" | "questions";
   /** Per-entry problem groups for Classical Notes mode (built by WorksheetGenerator). */
   classicalGroups?: ClassicalGroup[];
   /** Worksheet seed, drives deterministic margin-prompt rotation in Classical mode. */
@@ -850,7 +784,6 @@ export function PdfVersionPages({
   docType = 'worksheet',
   standard = 'Texas TEKS Geometry',
   includeAnswerKey = true,
-  keyStyle = 'answers',
   classicalGroups,
   seed = 1,
   presentation = DEFAULT_PRESENTATION,
@@ -935,7 +868,7 @@ export function PdfVersionPages({
   // Flat numbered list for the answer key, in worksheet order. Classical
   // Notes mode keys off the per-entry groups (same numbering as the
   // ClassicalNotesPdfSection blocks above).
-  const keyedItems: { n: number; problem: MathProblem; item?: PdfItem }[] = [];
+  const keyedItems: { n: number; problem: MathProblem }[] = [];
   if (isClassicalDoc) {
     for (const g of classicalGroups!) {
       g.problems.forEach((problem, i) =>
@@ -946,7 +879,7 @@ export function PdfVersionPages({
     let n = 1;
     for (const sec of sections) {
       for (const item of sec.items) {
-        if (item.problem) keyedItems.push({ n: n++, problem: item.problem, item });
+        if (item.problem) keyedItems.push({ n: n++, problem: item.problem });
       }
     }
   }
@@ -1530,18 +1463,6 @@ export function PdfVersionPages({
   };
 
   /** Answer-key row: classical mode reveals reasons; FRQ/SAT add justifications. */
-  // In the worked key styles, a proof's worked lines already carry each
-  // step's reason, so the ", Reasons: ..." tail formatAnswer appends for
-  // the answers-only key is dropped to avoid printing the reasons twice.
-  const keyAnswerText = (problem: MathProblem) => {
-    const t = formatAnswer(problem);
-    if (keyStyle !== 'answers' && problem.type === 'Proof') {
-      const cut = t.indexOf(', Reasons:');
-      if (cut > 0) return t.slice(0, cut);
-    }
-    return t;
-  };
-
   const renderKeyAnswer = (problem: MathProblem) => {
     if (isClassicalDoc) {
       return (
@@ -1571,24 +1492,8 @@ export function PdfVersionPages({
         </View>
       );
     }
-    const worked = keyStyle === 'worked' ? workedSolutionLines(problem) : [];
-    if (worked.length === 0) {
-      return (
-        <Text style={styles.keyAnswer}>{pdfSafeText(keyAnswerText(problem))}</Text>
-      );
-    }
-    // One Text with nested spans: sibling Texts in a View overlap the bold
-    // answer line in this row layout, nested spans flow correctly.
     return (
-      <Text style={styles.keyAnswer}>
-        {pdfSafeText(keyAnswerText(problem))}
-        {worked.map((line, i) => (
-          <Text key={i} style={styles.keyWorked}>
-            {"\n"}
-            {pdfSafeText(line)}
-          </Text>
-        ))}
-      </Text>
+      <Text style={styles.keyAnswer}>{pdfSafeText(formatAnswer(problem))}</Text>
     );
   };
 
@@ -1734,61 +1639,12 @@ export function PdfVersionPages({
           </View>
 
           <View>
-            {keyStyle === 'questions'
-              ? keyedItems.map(({ n, problem, item }) => {
-                  const rows = workedStepRows(problem);
-                  const isProof = problem.type === 'Proof';
-                  return (
-                    <View key={n} style={{ marginBottom: 14 }} wrap={false}>
-                      <View style={{ flexDirection: 'row' }}>
-                        <Text style={styles.keyNumber}>{n}.</Text>
-                        {item?.question ? (
-                          <PdfMathText text={item.question.text} style={styles.questionText} />
-                        ) : null}
-                      </View>
-                      {item ? renderScaledDiagram(item) : null}
-                      {rows.length > 0 ? (
-                        <View style={{ marginLeft: 26, marginTop: 4 }}>
-                          {isProof ? (
-                            <View style={[styles.keyStepRow, { borderBottomColor: '#999999', borderBottomWidth: 1 }]}>
-                              <Text style={[styles.keyTableHead, { flex: 5 }]}>STATEMENTS</Text>
-                              <Text style={[styles.keyTableHead, { flex: 3 }]}>REASONS</Text>
-                            </View>
-                          ) : null}
-                          {rows.map((row, i) => (
-                            <View key={i} style={styles.keyStepRow}>
-                              <View style={styles.keyStepCell}>
-                                <PdfMathText text={row.rawText} style={styles.keyStepText} />
-                              </View>
-                              <Text style={styles.keyReasonText}>
-                                {row.reason ? pdfSafeText(row.reason) : ''}
-                              </Text>
-                            </View>
-                          ))}
-                          <View style={styles.keyAnswerBox}>
-                            <PdfMathText
-                              text={`Answer: ${keyAnswerText(problem)}`}
-                              style={styles.keyAnswerBoxText}
-                            />
-                          </View>
-                        </View>
-                      ) : (
-                        <View style={[styles.keyAnswerBox, { marginLeft: 26 }]}>
-                          <PdfMathText
-                            text={`Answer: ${keyAnswerText(problem)}`}
-                            style={styles.keyAnswerBoxText}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  );
-                })
-              : keyedItems.map(({ n, problem }) => (
-                  <View key={n} style={styles.keyRow} wrap={false}>
-                    <Text style={styles.keyNumber}>{n}.</Text>
-                    {renderKeyAnswer(problem)}
-                  </View>
-                ))}
+            {keyedItems.map(({ n, problem }) => (
+              <View key={n} style={styles.keyRow} wrap={false}>
+                <Text style={styles.keyNumber}>{n}.</Text>
+                {renderKeyAnswer(problem)}
+              </View>
+            ))}
           </View>
 
           {renderFooter()}

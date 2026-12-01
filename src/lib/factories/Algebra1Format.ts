@@ -3,8 +3,6 @@
 // Everything here emits LaTeX-flavoured strings; the renderers convert
 // them to unicode via latexToText() / pdfSafeText().
 
-import type { ProblemStep } from "../types";
-
 /** Greatest common divisor (always ≥ 0). */
 export function gcd(a: number, b: number): number {
   a = Math.abs(a);
@@ -138,73 +136,6 @@ export function flipRel(rel: "<" | ">" | "<=" | ">="): "<" | ">" | "<=" | ">=" {
     case ">=":
       return "<=";
   }
-}
-
-/** A number in parentheses when negative: -3 → "(-3)", 6 → "6". */
-export function parenNum(n: number): string {
-  return n < 0 ? `(${n})` : `${n}`;
-}
-
-/** Join plain numbers with signs between them: [36, -32] → "36 - 32". */
-export function joinSignedNums(nums: number[]): string {
-  return nums
-    .map((n, i) => (i === 0 ? `${n}` : n < 0 ? `- ${-n}` : `+ ${n}`))
-    .join(" ");
-}
-
-/** A single term in parentheses when negative: -3x → "(-3x)", 6 → "6". */
-function foilAtom(coeffs: number[]): string {
-  const t = fmtPoly(coeffs);
-  return t.startsWith("-") ? `(${t})` : t;
-}
-
-/** Join signed term strings: ["x^{2}", "6x", "-3x", "-18"] → "x^{2} + 6x - 3x - 18". */
-export function joinSignedTerms(terms: string[]): string {
-  return terms
-    .map((t, i) => (i === 0 ? t : t.startsWith("-") ? `- ${t.slice(1)}` : `+ ${t}`))
-    .join(" ");
-}
-
-/**
- * The FOIL check for a factored answer, as three worked steps a parent
- * can follow: First and Outer products, Inner and Last products, then
- * the four products added with the middle terms combined, landing back
- * on the original polynomial. f1 and f2 are the ANSWER's binomials as
- * coefficient arrays [constant, x-coefficient]; `constant` is any factor
- * pulled out front (1 when there is none) and `original` is the
- * polynomial the answer must multiply back to.
- */
-export function foilCheckSteps(
-  f1: number[],
-  f2: number[],
-  constant: number,
-  original: number[],
-): ProblemStep[] {
-  const [b1, a1] = f1;
-  const [b2, a2] = f2;
-  const first = fmtPoly([0, 0, a1 * a2]);
-  const outer = fmtPoly([0, a1 * b2]);
-  const inner = fmtPoly([0, b1 * a2]);
-  const last = fmtPoly([b1 * b2]);
-  const product = polyMul(f1, f2);
-  const expansion = joinSignedTerms([first, outer, inner, last].filter((t) => t !== "0"));
-  let combine = `Add the four products and combine the middle terms: \\(${expansion} = ${fmtPoly(product)}\\)`;
-  if (constant !== 1) {
-    combine += `. Multiply by the \\(${constant}\\) out front: \\(${constant}(${fmtPoly(product)}) = ${fmtPoly(original)}\\), the original expression`;
-  } else {
-    combine += `, the original expression`;
-  }
-  return [
-    {
-      instruction: `FOIL check, First and Outer terms: \\(${foilAtom([0, a1])} \\cdot ${foilAtom([0, a2])} = ${first}\\) and \\(${foilAtom([0, a1])} \\cdot ${foilAtom([b2])} = ${outer}\\)`,
-      reason: "FOIL: First, Outer",
-    },
-    {
-      instruction: `FOIL check, Inner and Last terms: \\(${foilAtom([b1])} \\cdot ${foilAtom([0, a2])} = ${inner}\\) and \\(${foilAtom([b1])} \\cdot ${foilAtom([b2])} = ${last}\\)`,
-      reason: "FOIL: Inner, Last",
-    },
-    { instruction: combine, reason: "Combine like terms" },
-  ];
 }
 
 /** Multiply two polynomials (index = power). Used by makers, not tests. */

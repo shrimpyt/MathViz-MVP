@@ -279,7 +279,7 @@ function makeDiscriminant(rng: RNG, hard: boolean): Algebra2Problem {
         instruction: "Compute the discriminant D = b^2 - 4ac:",
         reason: "Discriminant formula",
         blanks: [
-          { label: "D", answer: `(${b})² - 4(${a})(${c}) = ${b * b} - ${4 * a * c < 0 ? `(${4 * a * c})` : `${4 * a * c}`} = ${D}` },
+          { label: "D", answer: `${D}` },
         ],
       },
       {
@@ -336,9 +336,6 @@ function makeQuadraticFormula(rng: RNG, hard: boolean): Algebra2Problem {
   const c = a * r1 * r2;
   const lo = Math.min(r1, r2);
   const hi = Math.max(r1, r2);
-  const D = b * b - 4 * a * c;
-  const s = Math.round(Math.sqrt(D));
-  const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
   return {
     type: "A2.5",
     subtype: "QuadraticFormula",
@@ -347,26 +344,19 @@ function makeQuadraticFormula(rng: RNG, hard: boolean): Algebra2Problem {
     answer: `x = ${lo} or x = ${hi}`,
     steps: [
       {
-        instruction: "Identify a, b, and c (the coefficients of x², x, and the constant):",
+        instruction: "Identify a, b, c and substitute into x = (-b ± √(b²-4ac)) / 2a:",
         reason: "Quadratic formula",
         blanks: [
           { label: "a, b, c", answer: `a = ${a}, b = ${b}, c = ${c}` },
         ],
       },
       {
-        instruction: `Substitute into x = (-b ± √(b² - 4ac)) / 2a: x = (${-b} ± √(${par(b)}² - 4(${a})(${c}))) / ${2 * a}`,
-        reason: "Substitute",
-      },
-      {
-        instruction: "Compute the discriminant:",
-        reason: "Discriminant",
+        instruction: "Simplify the discriminant and the roots:",
+        reason: "Simplify radicals",
         blanks: [
-          { label: "D", answer: `(${b})² - 4(${a})(${c}) = ${b * b} - ${par(4 * a * c)} = ${D}, so √D = ${s}` },
+          { label: "D", answer: `${b * b - 4 * a * c}` },
+          { label: "solutions", answer: `x = ${lo} or x = ${hi}` },
         ],
-      },
-      {
-        instruction: `Split the ± into two problems: x = (${-b} + ${s}) / ${2 * a} = ${(-b + s) / (2 * a)} or x = (${-b} - ${s}) / ${2 * a} = ${(-b - s) / (2 * a)}`,
-        reason: "Split the ±",
       },
     ],
     verify: { a, b, c, r1: lo, r2: hi },

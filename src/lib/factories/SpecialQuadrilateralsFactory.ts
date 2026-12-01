@@ -324,13 +324,6 @@ function makeClassifyAllNames(rng: RNG, difficulty: Difficulty): GeometryProblem
   const names = allNames(c.kind);
   const list = names.length ? names.map((n, i) => (i === 0 ? n[0].toUpperCase() + n.slice(1) : n)).join(", ") : "None";
   const answer = names.length ? `${list}: ${c.why(L)}` : `None; it is only a quadrilateral: ${c.why(L)}`;
-  // Why the stronger names fail, stated plainly: a parent explaining this
-  // needs to know what extra marks a rectangle or rhombus would require.
-  const missing: string[] = [];
-  if (names.length && !names.includes("rectangle"))
-    missing.push("a rectangle would also need a right angle or congruent diagonals, and neither is marked");
-  if (names.length && !names.includes("rhombus"))
-    missing.push("a rhombus would also need congruent consecutive sides or perpendicular diagonals, and neither is marked");
   return {
     type: "GEO.6",
     subtype: "ClassifyAllNames",
@@ -339,21 +332,11 @@ function makeClassifyAllNames(rng: RNG, difficulty: Difficulty): GeometryProblem
     find: "every name that must apply",
     answer,
     steps: [
-      step("Read the marks first: matching tick marks mean equal lengths, arrows mean parallel sides, small squares mean right angles.", "Read the diagram; do not assume from how it looks."),
-      step(
-        c.kind === "quadrilateral"
-          ? `Parallelogram test: the marks are not enough, because ${c.paraReason}`
-          : `Parallelogram test: ${c.paraReason}`,
-        "Parallelogram theorems.",
-      ),
+      step("Decide first whether the marks prove a parallelogram.", c.kind === "quadrilateral" ? c.paraReason : "Parallelogram theorems."),
       step("A rectangle and a rhombus are both parallelograms; a square is both a rectangle and a rhombus.", "Quadrilateral hierarchy."),
-      step(
-        names.length
-          ? `${letters} must be ${names.join(", ")}, because ${c.why(L)}${missing.length ? `. No stronger name is forced: ${missing.join("; ")}` : ""}.`
-          : "No name beyond quadrilateral is proved.",
-        "Classification.",
-        [{ label: "names", answer: names.length ? names.join(", ") : "none" }],
-      ),
+      step(names.length ? `${letters} is a ${names[names.length - 1]}, so it is also every name above it: ${names.join(", ")}.` : "No name beyond quadrilateral is proved.", "Classification.", [
+        { label: "names", answer: names.length ? names.join(", ") : "none" },
+      ]),
     ],
     svgParams: params,
     verify: { kind: "quadMarks", form: "all", caseId: c.id },
