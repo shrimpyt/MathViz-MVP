@@ -2561,6 +2561,121 @@ function makeOneStepInequality(rng: RNG): Grade6Problem {
   );
 }
 
+// ── Graphing inequalities: the open/closed and direction decisions ──────────
+// Pearson 7-5 territory: given a graph, name the inequality; given an
+// inequality, decide the circle and the shading. All four signs appear, so
+// closed circles (≥, ≤) are covered alongside open ones.
+
+const INEQ_SIGNS = [">", "<", "≥", "≤"] as const;
+type IneqSign = (typeof INEQ_SIGNS)[number];
+const signIsOpen = (s: IneqSign) => s === ">" || s === "<";
+const signDir = (s: IneqSign): "left" | "right" =>
+  s === ">" || s === "≥" ? "right" : "left";
+const graphDesc = (s: IneqSign, b: number) =>
+  `${signIsOpen(s) ? "Open" : "Closed"} circle at ${b}, shade ${signDir(s)}`;
+
+function rayLine(b: number, ray: { from: number; dir: "left" | "right"; open: boolean } | null): MiddleSchoolSVGParams {
+  const lo = b - 4;
+  const hi = b + 4;
+  return {
+    kind: "MSNumberLine",
+    min: lo,
+    max: hi,
+    marks: Array.from({ length: hi - lo + 1 }, (_, i) => lo + i),
+    highlight: [],
+    ray,
+  };
+}
+
+function makeReadGraph(rng: RNG): Grade6Problem {
+  const b = randInt(rng, 2, 12);
+  const sign = pick(rng, [...INEQ_SIGNS]);
+  const ans = `x ${sign} ${b}`;
+  return build(
+    "EquationsAndInequalities",
+    "Write the inequality shown on the number line.",
+    "the inequality",
+    ans,
+    [
+      {
+        instruction: signIsOpen(sign)
+          ? `The circle at ${b} is open, so ${b} is not a solution. The shading runs to the ${signDir(sign)}:`
+          : `The circle at ${b} is closed, so ${b} is a solution. The shading runs to the ${signDir(sign)}:`,
+        blanks: [{ label: "inequality", answer: ans }],
+      },
+    ],
+    { boundary: b, sign, kind: "graph-read" },
+    rayLine(b, { from: b, dir: signDir(sign), open: signIsOpen(sign) })
+  );
+}
+
+function makeGraphIt(rng: RNG): Grade6Problem {
+  const b = randInt(rng, 2, 12);
+  const sign = pick(rng, [...INEQ_SIGNS]);
+  const ans = graphDesc(sign, b);
+  return build(
+    "EquationsAndInequalities",
+    `Graph the inequality on the number line: x ${sign} ${b}.`,
+    "the graph",
+    ans,
+    [
+      {
+        instruction: signIsOpen(sign)
+          ? `The sign ${sign} does not include ${b}, so the circle is open, and the shading runs to the ${signDir(sign)}:`
+          : `The sign ${sign} includes ${b}, so the circle is closed, and the shading runs to the ${signDir(sign)}:`,
+        blanks: [{ label: "graph", answer: ans }],
+      },
+    ],
+    { boundary: b, sign, kind: "graph-draw" },
+    rayLine(b, null)
+  );
+}
+
+function makeSolveThenGraph(rng: RNG): Grade6Problem {
+  const a = randInt(rng, 2, 12);
+  const b = randInt(rng, 3, 15);
+  const c = a + b;
+  const sign = pick(rng, [...INEQ_SIGNS]);
+  const ans = `x ${sign} ${b}, ${signIsOpen(sign) ? "open" : "closed"} circle, shade ${signDir(sign)}`;
+  return build(
+    "EquationsAndInequalities",
+    `Solve the inequality and graph the solution: x + ${a} ${sign} ${c}.`,
+    "the solution and its graph",
+    ans,
+    [
+      {
+        instruction: `Subtract ${a} from both sides:`,
+        blanks: [{ label: "solution", answer: `x ${sign} ${b}` }],
+      },
+      {
+        instruction: `Graph it: the circle at ${b} is ${signIsOpen(sign) ? "open" : "closed"}, shading to the ${signDir(sign)}:`,
+        blanks: [{ label: "graph", answer: `${signIsOpen(sign) ? "open" : "closed"} circle, shade ${signDir(sign)}` }],
+      },
+    ],
+    { a, c, sign, boundary: b, kind: "graph-solve" },
+    rayLine(b, null)
+  );
+}
+
+function makeGraphWords(rng: RNG): Grade6Problem {
+  const b = randInt(rng, 2, 12);
+  const sign = pick(rng, [...INEQ_SIGNS]);
+  const ans = `x ${sign} ${b}`;
+  return build(
+    "EquationsAndInequalities",
+    `A number line graph has ${signIsOpen(sign) ? "an open" : "a closed"} circle at ${b}, and the shading goes to the ${signDir(sign)}. Write the inequality.`,
+    "the inequality",
+    ans,
+    [
+      {
+        instruction: `The circle tells you whether ${b} is included, and the shading tells you the direction:`,
+        blanks: [{ label: "inequality", answer: ans }],
+      },
+    ],
+    { boundary: b, sign, kind: "graph-words" }
+  );
+}
+
 function makeEquationWord(rng: RNG): Grade6Problem {
   const price = randInt(rng, 3, 9);
   const qty = randInt(rng, 2, 6);
@@ -4911,6 +5026,10 @@ const MAKERS: MakerEntry[] = [
   { tier: 2, subtype: "EquationsAndInequalities", make: makeSubDivEquation },
   { tier: 2, subtype: "EquationsAndInequalities", make: makeNegEquation },
   { tier: 2, subtype: "EquationsAndInequalities", make: makeOneStepInequality },
+  { tier: 1, subtype: "EquationsAndInequalities", make: makeReadGraph },
+  { tier: 1, subtype: "EquationsAndInequalities", make: makeGraphIt },
+  { tier: 2, subtype: "EquationsAndInequalities", make: makeSolveThenGraph },
+  { tier: 2, subtype: "EquationsAndInequalities", make: makeGraphWords },
   { tier: 3, subtype: "EquationsAndInequalities", make: makeEquationWord },
   { tier: 1, subtype: "TwoVariableRelationships", make: makeTwoVarSimple },
   { tier: 2, subtype: "TwoVariableRelationships", make: makeTwoVarEvaluate },

@@ -355,6 +355,21 @@ function recompute6(p: MiddleSchoolProblem): string | number {
       if (kind === "sub") return inum(g, "a") + inum(g, "b");
       if (kind === "div") return inum(g, "a") * inum(g, "quotient");
       if (kind === "inequality") return `x ${istr(g, "dir")} ${inum(g, "boundary")}`;
+      if (kind === "graph-read" || kind === "graph-words")
+        return `x ${istr(g, "sign")} ${inum(g, "boundary")}`;
+      if (kind === "graph-draw") {
+        const s = istr(g, "sign");
+        const open = s === ">" || s === "<";
+        const dir = s === ">" || s === "≥" ? "right" : "left";
+        return `${open ? "Open" : "Closed"} circle at ${inum(g, "boundary")}, shade ${dir}`;
+      }
+      if (kind === "graph-solve") {
+        const s = istr(g, "sign");
+        const open = s === ">" || s === "<";
+        const dir = s === ">" || s === "≥" ? "right" : "left";
+        const b = inum(g, "c") - inum(g, "a");
+        return `x ${s} ${b}, ${open ? "open" : "closed"} circle, shade ${dir}`;
+      }
       if (istr(g, "wordKind") === "equation") return `$${inum(g, "price")}`;
       throw new Error(`unhandled EquationsAndInequalities kind=${kind}`);
     }
