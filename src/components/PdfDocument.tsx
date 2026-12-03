@@ -747,8 +747,10 @@ export interface PdfDocumentProps {
   includeAnswerKey?: boolean;
   /** Answer-key detail: 'answers' (default) prints final answers only;
       'worked' adds each problem's worked steps under its answer, so the key
-      can be taught from as well as checked against. */
-  keyStyle?: "answers" | "worked";
+      can be taught from as well as checked against; 'questions' reprints
+      each question (with its figure) above its worked solution and answer,
+      so the key stands alone without the worksheet beside it. */
+  keyStyle?: "answers" | "worked" | "questions";
   /** Per-entry problem groups for Classical Notes mode (built by WorksheetGenerator). */
   classicalGroups?: ClassicalGroup[];
   /** Worksheet seed, drives deterministic margin-prompt rotation in Classical mode. */
@@ -873,7 +875,7 @@ export function PdfVersionPages({
   // Flat numbered list for the answer key, in worksheet order. Classical
   // Notes mode keys off the per-entry groups (same numbering as the
   // ClassicalNotesPdfSection blocks above).
-  const keyedItems: { n: number; problem: MathProblem }[] = [];
+  const keyedItems: { n: number; problem: MathProblem; item?: PdfItem }[] = [];
   if (isClassicalDoc) {
     for (const g of classicalGroups!) {
       g.problems.forEach((problem, i) =>
@@ -884,7 +886,7 @@ export function PdfVersionPages({
     let n = 1;
     for (const sec of sections) {
       for (const item of sec.items) {
-        if (item.problem) keyedItems.push({ n: n++, problem: item.problem });
+        if (item.problem) keyedItems.push({ n: n++, problem: item.problem, item });
       }
     }
   }
@@ -1660,12 +1662,35 @@ export function PdfVersionPages({
           </View>
 
           <View>
-            {keyedItems.map(({ n, problem }) => (
-              <View key={n} style={styles.keyRow} wrap={false}>
-                <Text style={styles.keyNumber}>{n}.</Text>
-                {renderKeyAnswer(problem)}
-              </View>
-            ))}
+            {keyStyle === 'questions'
+              ? keyedItems.map(({ n, problem, item }) => {
+                  const worked = workedSolutionLines(problem);
+                  return (
+                    <View key={n} style={{ marginBottom: 12 }} wrap={false}>
+                      <View style={{ flexDirection: 'row' }}>
+                        <Text style={styles.keyNumber}>{n}.</Text>
+                        {item?.question ? (
+                          <PdfMathText text={item.question.text} style={styles.questionText} />
+                        ) : null}
+                      </View>
+                      {item ? renderScaledDiagram(item) : null}
+                      {worked.length > 0 ? (
+                        <Text style={[styles.keyJust, { marginLeft: 26 }]}>
+                          {worked.join('\n')}
+                        </Text>
+                      ) : null}
+                      <Text style={[styles.keyAnswer, { marginLeft: 26, marginTop: 3 }]}>
+                        Answer: {pdfSafeText(formatAnswer(problem))}
+                      </Text>
+                    </View>
+                  );
+                })
+              : keyedItems.map(({ n, problem }) => (
+                  <View key={n} style={styles.keyRow} wrap={false}>
+                    <Text style={styles.keyNumber}>{n}.</Text>
+                    {renderKeyAnswer(problem)}
+                  </View>
+                ))}
           </View>
 
           {renderFooter()}
