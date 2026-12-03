@@ -51,7 +51,7 @@ import type { SATDiagramParams } from "@/lib/satTypes";
 import type { CalcGraphParams } from "@/lib/factories/CalculusUtils";
 import type { ClassicalGroup } from "./EuclidEngine";
 import { TrigSVGParams } from "@/lib/types";
-import { latexToText, formatAnswer, pdfSafeText, workedSolutionLines } from "@/lib/answerKey";
+import { latexToText, formatAnswer, pdfSafeText, workedSolutionLines, workedStepRows } from "@/lib/answerKey";
 import type { Presentation } from "../lib/accommodations";
 import { DEFAULT_PRESENTATION } from "../lib/accommodations";
 import { pdfFamily } from "./pdfFonts";
@@ -446,6 +446,54 @@ function createStyles(presentation: Presentation) {
     color: '#222222',
     lineHeight: 1.5,
     marginTop: sp(2),
+  },
+  // Textbook worked-solution table (questions key style): the step in the
+  // left column, its reason in the right column, hairline between rows,
+  // and the final answer boxed, the way textbook solution manuals lay it
+  // out (Big Ideas worked examples, two-column proofs).
+  keyStepRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#dddddd',
+    paddingVertical: sp(4),
+  },
+  keyStepText: {
+    ...fam('WorksheetSerif'),
+    fontSize: fs(11),
+    color: '#222222',
+    lineHeight: 1.45,
+    flex: 5,
+    paddingRight: sp(10),
+  },
+  keyReasonText: {
+    ...fam('WorksheetSerif'),
+    fontSize: fs(10),
+    fontStyle: 'italic',
+    color: '#555555',
+    lineHeight: 1.45,
+    flex: 3,
+  },
+  keyTableHead: {
+    ...fam('WorksheetSerif'),
+    fontSize: fs(8.5),
+    color: '#777777',
+    letterSpacing: 1,
+  },
+  keyAnswerBox: {
+    borderWidth: 1,
+    borderColor: '#888888',
+    backgroundColor: '#f5f5f5',
+    paddingVertical: sp(5),
+    paddingHorizontal: sp(9),
+    marginTop: sp(8),
+    alignSelf: 'flex-start',
+  },
+  // keyAnswer without its flex: 1 (that flex is for the compact key row;
+  // inside the answer box it collapses the text height).
+  keyAnswerBoxText: {
+    ...fam('WorksheetSerif'),
+    fontSize: fs(12),
+    color: '#111111',
   },
 
   // ── Proof tables ──
@@ -1686,9 +1734,10 @@ export function PdfVersionPages({
           <View>
             {keyStyle === 'questions'
               ? keyedItems.map(({ n, problem, item }) => {
-                  const worked = workedSolutionLines(problem);
+                  const rows = workedStepRows(problem);
+                  const isProof = problem.type === 'Proof';
                   return (
-                    <View key={n} style={{ marginBottom: 12 }} wrap={false}>
+                    <View key={n} style={{ marginBottom: 14 }} wrap={false}>
                       <View style={{ flexDirection: 'row' }}>
                         <Text style={styles.keyNumber}>{n}.</Text>
                         {item?.question ? (
@@ -1696,23 +1745,34 @@ export function PdfVersionPages({
                         ) : null}
                       </View>
                       {item ? renderScaledDiagram(item) : null}
-                      {worked.length > 0 ? (
-                        <Text style={[styles.keyWorked, { marginLeft: 26 }]}>
-                          {worked.map((line, i) => (
-                            <Text key={i}>
-                              {i > 0 ? '\n' : ''}
-                              {pdfSafeText(line)}
-                            </Text>
+                      {rows.length > 0 ? (
+                        <View style={{ marginLeft: 26, marginTop: 4 }}>
+                          {isProof ? (
+                            <View style={[styles.keyStepRow, { borderBottomColor: '#999999', borderBottomWidth: 1 }]}>
+                              <Text style={[styles.keyTableHead, { flex: 5 }]}>STATEMENTS</Text>
+                              <Text style={[styles.keyTableHead, { flex: 3 }]}>REASONS</Text>
+                            </View>
+                          ) : null}
+                          {rows.map((row, i) => (
+                            <View key={i} style={styles.keyStepRow}>
+                              <Text style={styles.keyStepText}>{pdfSafeText(row.text)}</Text>
+                              <Text style={styles.keyReasonText}>
+                                {row.reason ? pdfSafeText(row.reason) : ''}
+                              </Text>
+                            </View>
                           ))}
-                          {'\n\n'}
-                          <Text style={styles.keyAnswer}>
+                          <View style={styles.keyAnswerBox}>
+                            <Text style={styles.keyAnswerBoxText}>
+                              Answer: {pdfSafeText(keyAnswerText(problem))}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={[styles.keyAnswerBox, { marginLeft: 26 }]}>
+                          <Text style={styles.keyAnswerBoxText}>
                             Answer: {pdfSafeText(keyAnswerText(problem))}
                           </Text>
-                        </Text>
-                      ) : (
-                        <Text style={[styles.keyAnswer, { marginLeft: 26, marginTop: 3 }]}>
-                          Answer: {pdfSafeText(keyAnswerText(problem))}
-                        </Text>
+                        </View>
                       )}
                     </View>
                   );
