@@ -394,6 +394,9 @@ export function revealedBlankText(instruction: string, label: string, answer: st
  */
 export interface WorkedStepRow {
   text: string;
+  /** The same step with its LaTeX intact, for renderers that typeset math
+   *  (PdfMathText) instead of flattening it to unicode. */
+  rawText: string;
   reason: string;
 }
 
@@ -416,17 +419,21 @@ export function workedStepRows(p: MathProblem): WorkedStepRow[] {
       blanks?: unknown;
     };
     let text = "";
+    let rawText = "";
     if (typeof s.instruction === "string" && s.instruction.trim()) {
       text = latexToText(s.instruction).trim();
+      rawText = s.instruction.replace(/\s+/g, " ").trim();
       if (Array.isArray(s.blanks)) {
         for (const b of s.blanks as { label?: string; answer?: string }[]) {
           if (!b || b.answer == null) continue;
           const revealed = revealedBlankText(s.instruction, b.label ?? "", String(b.answer));
           if (revealed && !text.includes(revealed)) text = text ? `${text} ${revealed}` : revealed;
+          if (revealed && !rawText.includes(revealed)) rawText = rawText ? `${rawText} ${revealed}` : revealed;
         }
       }
     } else if (typeof s.statement === "string" && s.statement.trim()) {
       text = latexToText(s.statement).trim();
+      rawText = s.statement.replace(/\s+/g, " ").trim();
     }
     const reason =
       typeof s.reason === "string" && s.reason.trim() ? latexToText(s.reason).trim() : "";
@@ -434,7 +441,7 @@ export function workedStepRows(p: MathProblem): WorkedStepRow[] {
     if (!text) continue;
     const prev = rows[rows.length - 1];
     if (prev && prev.text === text && prev.reason === reason) continue;
-    rows.push({ text, reason });
+    rows.push({ text, rawText, reason });
     if (rows.length >= 6) break;
   }
   return rows;
