@@ -437,6 +437,16 @@ function createStyles(presentation: Presentation) {
     color: '#555555',
     marginTop: sp(2),
   },
+  // Worked-solution lines in the worked key styles: full reading size and
+  // near-black, since a parent or sub reads these to teach from, unlike the
+  // compact 9pt justifications on the answers-only key.
+  keyWorked: {
+    ...fam('WorksheetSerif'),
+    fontSize: fs(11),
+    color: '#222222',
+    lineHeight: 1.5,
+    marginTop: sp(2),
+  },
 
   // ── Proof tables ──
   proofWorkspace: { borderWidth: 1.2, borderColor: '#8a8a8a', minHeight: 300, marginTop: 6 },
@@ -1523,7 +1533,7 @@ export function PdfVersionPages({
       <Text style={styles.keyAnswer}>
         {pdfSafeText(keyAnswerText(problem))}
         {worked.map((line, i) => (
-          <Text key={i} style={styles.keyJust}>
+          <Text key={i} style={styles.keyWorked}>
             {"\n"}
             {pdfSafeText(line)}
           </Text>
@@ -1687,7 +1697,7 @@ export function PdfVersionPages({
                       </View>
                       {item ? renderScaledDiagram(item) : null}
                       {worked.length > 0 ? (
-                        <Text style={[styles.keyJust, { marginLeft: 26 }]}>
+                        <Text style={[styles.keyWorked, { marginLeft: 26 }]}>
                           {worked.map((line, i) => (
                             <Text key={i}>
                               {i > 0 ? '\n' : ''}
