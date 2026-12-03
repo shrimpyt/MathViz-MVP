@@ -15,6 +15,7 @@ import {
   fmtLinear,
   fmtFactored,
   foilCheckSteps,
+  parenNum,
   polyAdd,
   polySub,
   polyMul,
@@ -264,12 +265,33 @@ function makeFactorTrinomial(rng: RNG, difficulty: DifficultyLevel, ac: boolean)
   // e.g. (x + 6)(2x + 6) → 2(x + 3)(x + 6).
   const { constant, factors } = factorOutContent([f1, f2]);
   const answer = fmtWithConstant(constant, factors);
+  // The factor search, from the ORIGINAL factors: the two numbers are the
+  // outer and inner products, which multiply to a*c and add to b. This is
+  // the step a parent or sub needs in order to find the factors rather
+  // than just check them.
+  const searchP = f1[1] * f2[0];
+  const searchQ = f1[0] * f2[1];
+  const searchTarget =
+    poly[2] === 1
+      ? `multiply to \\(${poly[0]}\\) (the constant term) and add to \\(${poly[1]}\\) (the x coefficient)`
+      : `multiply to \\(a \\cdot c = ${poly[2]} \\cdot ${parenNum(poly[0])} = ${poly[2] * poly[0]}\\) and add to \\(b = ${poly[1]}\\)`;
+  const searchStep = {
+    instruction: `Find two numbers that ${searchTarget}:`,
+    reason: "Factor pair search",
+    blanks: [
+      {
+        label: "pair",
+        answer: `${searchP} and ${searchQ}, since \\(${parenNum(searchP)} \\cdot ${parenNum(searchQ)} = ${poly[2] * poly[0]}\\) and \\(${searchP} ${searchQ < 0 ? "-" : "+"} ${Math.abs(searchQ)} = ${poly[1]}\\)`,
+      },
+    ],
+  };
   return {
     type: "A.10E",
     subtype: ac ? "FactorTrinomialAC" : "FactorTrinomialBasic",
     prompt,
     answer,
     steps: [
+      searchStep,
       {
         instruction: "Find two binomials whose product is the trinomial (check: FOIL them):",
         reason: "Factoring reverses multiplication",
