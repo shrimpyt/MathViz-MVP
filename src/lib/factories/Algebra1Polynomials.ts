@@ -14,6 +14,7 @@ import {
   fmtPoly,
   fmtLinear,
   fmtFactored,
+  foilCheckSteps,
   polyAdd,
   polySub,
   polyMul,
@@ -274,6 +275,7 @@ function makeFactorTrinomial(rng: RNG, difficulty: DifficultyLevel, ac: boolean)
         reason: "Factoring reverses multiplication",
         blanks: [{ label: "answer", answer }],
       },
+      ...foilCheckSteps(factors[0], factors[1], constant, poly),
     ],
     meta: { kind: "factored", poly, factors: constant === 1 ? factors : [[constant], ...factors] },
   };

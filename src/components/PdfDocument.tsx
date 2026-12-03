@@ -457,13 +457,15 @@ function createStyles(presentation: Presentation) {
     borderBottomColor: '#dddddd',
     paddingVertical: sp(4),
   },
+  keyStepCell: {
+    flex: 5,
+    paddingRight: sp(10),
+  },
   keyStepText: {
     ...fam('WorksheetSerif'),
     fontSize: fs(11),
     color: '#222222',
     lineHeight: 1.45,
-    flex: 5,
-    paddingRight: sp(10),
   },
   keyReasonText: {
     ...fam('WorksheetSerif'),
@@ -1755,23 +1757,27 @@ export function PdfVersionPages({
                           ) : null}
                           {rows.map((row, i) => (
                             <View key={i} style={styles.keyStepRow}>
-                              <Text style={styles.keyStepText}>{pdfSafeText(row.text)}</Text>
+                              <View style={styles.keyStepCell}>
+                                <PdfMathText text={row.rawText} style={styles.keyStepText} />
+                              </View>
                               <Text style={styles.keyReasonText}>
                                 {row.reason ? pdfSafeText(row.reason) : ''}
                               </Text>
                             </View>
                           ))}
                           <View style={styles.keyAnswerBox}>
-                            <Text style={styles.keyAnswerBoxText}>
-                              Answer: {pdfSafeText(keyAnswerText(problem))}
-                            </Text>
+                            <PdfMathText
+                              text={`Answer: ${keyAnswerText(problem)}`}
+                              style={styles.keyAnswerBoxText}
+                            />
                           </View>
                         </View>
                       ) : (
                         <View style={[styles.keyAnswerBox, { marginLeft: 26 }]}>
-                          <Text style={styles.keyAnswerBoxText}>
-                            Answer: {pdfSafeText(keyAnswerText(problem))}
-                          </Text>
+                          <PdfMathText
+                            text={`Answer: ${keyAnswerText(problem)}`}
+                            style={styles.keyAnswerBoxText}
+                          />
                         </View>
                       )}
                     </View>

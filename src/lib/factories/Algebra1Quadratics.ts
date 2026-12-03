@@ -17,6 +17,7 @@ import {
   fmtPoly,
   fmtLinear,
   fmtFactored,
+  foilCheckSteps,
   polyMul,
   gcd,
 } from "./Algebra1Format";
@@ -72,6 +73,7 @@ function makeQuadraticFactoring(rng: RNG, difficulty: DifficultyLevel): Algebra1
           { label: "factored", answer: `${fmtFactored([fmtLinear(a, -a * r1), fmtLinear(1, -r2)])} = 0` },
         ],
       },
+      ...foilCheckSteps(f1, f2, 1, poly),
       {
         instruction: "Set each factor equal to zero (zero product property):",
         reason: "Zero Product Property",
