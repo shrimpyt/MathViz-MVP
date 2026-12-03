@@ -18,6 +18,9 @@ import {
   fmtLinear,
   fmtFactored,
   foilCheckSteps,
+  joinSignedNums,
+  joinSignedTerms,
+  parenNum,
   polyMul,
   gcd,
 } from "./Algebra1Format";
@@ -61,25 +64,53 @@ function makeQuadraticFactoring(rng: RNG, difficulty: DifficultyLevel): Algebra1
   const [s1, s2] = r1 <= r2 ? [r1, r2] : [r2, r1];
   const prompt = `Solve by factoring: \\(${fmtPoly(poly)} = 0\\)`;
   const answer = `x = ${s1} \\text{ or } x = ${s2}`;
+  // Solve each factor on its own line: this is the step where sign errors
+  // actually happen, so the key shows the little equations instead of
+  // jumping from the factors to the roots.
+  const solveFactor = (aCoef: number, bCoef: number, root: number, which: string) =>
+    aCoef === 1
+      ? {
+          instruction: `Set the ${which} factor equal to zero and solve: \\(${fmtLinear(aCoef, bCoef)} = 0\\), so \\(x = ${root}\\)`,
+          reason: "Zero Product Property",
+        }
+      : {
+          instruction: `Set the ${which} factor equal to zero and solve: \\(${fmtLinear(aCoef, bCoef)} = 0\\), so \\(${aCoef}x = ${-bCoef}\\) and \\(x = ${root}\\)`,
+          reason: "Zero Product Property",
+        };
+  const checkFor = (r: number) =>
+    `\\(${joinSignedTerms([`${poly[2]}(${r})^2`, `${poly[1]}(${r})`, `${poly[0]}`])} = ${joinSignedNums([poly[2] * r * r, poly[1] * r, poly[0]])} = 0\\)`;
+  const steps: Algebra1Problem["steps"] = [
+    {
+      instruction: "Factor the quadratic (check with FOIL):",
+      blanks: [
+        { label: "factored", answer: `${fmtFactored([fmtLinear(a, -a * r1), fmtLinear(1, -r2)])} = 0` },
+      ],
+    },
+    ...foilCheckSteps(f1, f2, 1, poly),
+    solveFactor(a, -a * r1, r1, "first"),
+    solveFactor(1, -r2, r2, "second"),
+  ];
+  if (r1 === r2) {
+    steps.push({
+      instruction: `Both factors give the same value, so \\(x = ${r1}\\) is a repeated root: one distinct solution.`,
+      reason: "Repeated root",
+    });
+    steps.push({
+      instruction: `Check the answer in the original equation: ${checkFor(r1)}`,
+      reason: "Substitution check",
+    });
+  } else {
+    steps.push({
+      instruction: `Check both answers in the original equation: ${checkFor(s1)} and ${checkFor(s2)}`,
+      reason: "Substitution check",
+    });
+  }
   return {
     type: "A.8A",
     subtype: "QuadraticFactoring",
     prompt,
     answer,
-    steps: [
-      {
-        instruction: "Factor the quadratic (check with FOIL):",
-        blanks: [
-          { label: "factored", answer: `${fmtFactored([fmtLinear(a, -a * r1), fmtLinear(1, -r2)])} = 0` },
-        ],
-      },
-      ...foilCheckSteps(f1, f2, 1, poly),
-      {
-        instruction: "Set each factor equal to zero (zero product property):",
-        reason: "Zero Product Property",
-        blanks: [{ label: "answer", answer: `x = ${s1} or x = ${s2}` }],
-      },
-    ],
+    steps,
     meta: { kind: "quadratic", a: poly[2], b: poly[1], c: poly[0] },
   };
 }
@@ -122,34 +153,60 @@ function makeQuadraticFormula(rng: RNG, difficulty: DifficultyLevel): Algebra1Pr
   }
   const prompt = `Solve using the quadratic formula: \\(${fmtPoly([c, b, a])} = 0\\)`;
   let answer: string;
-  if (isPerfectSquare(D)) {
-    const s = Math.sqrt(D);
-    const x1 = (-b + s) / (2 * a);
-    const x2 = (-b - s) / (2 * a);
+  const squareCase = isPerfectSquare(D);
+  const s = squareCase ? Math.sqrt(D) : 0;
+  const x1 = (-b + s) / (2 * a);
+  const x2 = (-b - s) / (2 * a);
+  if (squareCase) {
     const [lo, hi] = x1 <= x2 ? [x1, x2] : [x2, x1];
     answer = `x = ${fmtNum(lo)} \\text{ or } x = ${fmtNum(hi)}`;
   } else {
     answer = `x = ${quadraticRadicalForm(a, b, D)}`;
+  }
+  // The worked key walks the formula in the order a learner meets it:
+  // identify, substitute (the actual numbers in the actual formula),
+  // discriminant arithmetic, then the ± split into two problems.
+  const steps: Algebra1Problem["steps"] = [
+    {
+      instruction: "Identify a, b, and c (the coefficients of \\(x^2\\), \\(x\\), and the constant):",
+      reason: "Quadratic formula",
+      blanks: [{ label: "a, b, c", answer: `a = ${a}, b = ${b}, c = ${c}` }],
+    },
+    {
+      instruction: `Substitute into \\(x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\): \\(x = \\frac{${-b} \\pm \\sqrt{${parenNum(b)}^2 - 4(${a})(${c})}}{${2 * a}}\\)`,
+      reason: "Substitute",
+    },
+    {
+      instruction: `Compute the discriminant: \\(D = ${parenNum(b)}^2 - 4(${a})(${c}) = ${joinSignedNums([b * b, -4 * a * c])} = ${D}\\)${squareCase ? `, so \\(\\sqrt{D} = ${s}\\)` : ""}`,
+      reason: "Discriminant",
+    },
+  ];
+  if (squareCase) {
+    steps.push({
+      instruction: `Split the \\(\\pm\\) into two problems: \\(x = \\frac{${-b} + ${s}}{${2 * a}} = ${fmtNum(x1)}\\) or \\(x = \\frac{${-b} - ${s}}{${2 * a}} = ${fmtNum(x2)}\\)`,
+      reason: "Split the ±",
+    });
+    if (Number.isInteger(x1) && Number.isInteger(x2)) {
+      const checkFor = (r: number) =>
+        `\\(${joinSignedTerms([`${a}(${r})^2`, `${b}(${r})`, `${c}`])} = ${joinSignedNums([a * r * r, b * r, c])} = 0\\)`;
+      steps.push({
+        instruction: `Check both answers in the original equation: ${checkFor(x1)} and ${checkFor(x2)}`,
+        reason: "Substitution check",
+      });
+    }
+  } else {
+    steps.push({
+      instruction: "Simplify the radical and reduce:",
+      reason: "Simplify radicals",
+      blanks: [{ label: "answer", answer }],
+    });
   }
   return {
     type: "A.8A",
     subtype: "QuadraticFormula",
     prompt,
     answer,
-    steps: [
-      {
-        instruction: "Identify a, b, c and substitute into \\(x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\):",
-        reason: "Quadratic formula",
-        blanks: [
-          { label: "a, b, c", answer: `a = ${a}, b = ${b}, c = ${c}` },
-          { label: "discriminant", answer: `D = ${b}^2 - 4(${a})(${c}) = ${D}` },
-        ],
-      },
-      {
-        instruction: "Simplify:",
-        blanks: [{ label: "answer", answer }],
-      },
-    ],
+    steps,
     meta: { kind: "quadratic", a, b, c },
   };
 }

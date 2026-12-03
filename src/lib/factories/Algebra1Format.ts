@@ -140,6 +140,18 @@ export function flipRel(rel: "<" | ">" | "<=" | ">="): "<" | ">" | "<=" | ">=" {
   }
 }
 
+/** A number in parentheses when negative: -3 → "(-3)", 6 → "6". */
+export function parenNum(n: number): string {
+  return n < 0 ? `(${n})` : `${n}`;
+}
+
+/** Join plain numbers with signs between them: [36, -32] → "36 - 32". */
+export function joinSignedNums(nums: number[]): string {
+  return nums
+    .map((n, i) => (i === 0 ? `${n}` : n < 0 ? `- ${-n}` : `+ ${n}`))
+    .join(" ");
+}
+
 /** A single term in parentheses when negative: -3x → "(-3x)", 6 → "6". */
 function foilAtom(coeffs: number[]): string {
   const t = fmtPoly(coeffs);
@@ -147,7 +159,7 @@ function foilAtom(coeffs: number[]): string {
 }
 
 /** Join signed term strings: ["x^{2}", "6x", "-3x", "-18"] → "x^{2} + 6x - 3x - 18". */
-function joinSignedTerms(terms: string[]): string {
+export function joinSignedTerms(terms: string[]): string {
   return terms
     .map((t, i) => (i === 0 ? t : t.startsWith("-") ? `- ${t.slice(1)}` : `+ ${t}`))
     .join(" ");
