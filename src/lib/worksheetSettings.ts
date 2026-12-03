@@ -45,8 +45,9 @@ export interface WorksheetSettings {
   framework: StandardsFramework;
   difficulty: DifficultyLevel;
   includeAnswerKey: boolean;
-  /** Answer key detail: final answers only, or answers with worked solutions. */
-  keyStyle: "answers" | "worked";
+  /** Answer key detail: final answers only, answers with worked solutions,
+   *  or questions reprinted above their worked solutions. */
+  keyStyle: "answers" | "worked" | "questions";
   wordProblems: boolean;
   includeDiagrams: boolean;
   /** Mixed-topic worksheets: true prints each topic as its own block (the
@@ -223,7 +224,7 @@ export function sanitizeSettings(raw: unknown): WorksheetSettings | null {
   }
   if (d.difficulty === 1 || d.difficulty === 2 || d.difficulty === 3) out.difficulty = d.difficulty;
   if (typeof d.includeAnswerKey === 'boolean') out.includeAnswerKey = d.includeAnswerKey;
-  if (d.keyStyle === 'answers' || d.keyStyle === 'worked') out.keyStyle = d.keyStyle;
+  if (d.keyStyle === 'answers' || d.keyStyle === 'worked' || d.keyStyle === 'questions') out.keyStyle = d.keyStyle;
   if (typeof d.wordProblems === 'boolean') out.wordProblems = d.wordProblems;
   if (typeof d.includeDiagrams === 'boolean') out.includeDiagrams = d.includeDiagrams;
   // Worksheets saved before mixing existed printed topic by topic, so a
