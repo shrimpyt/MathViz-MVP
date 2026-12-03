@@ -392,10 +392,21 @@ export function revealedBlankText(instruction: string, label: string, answer: st
  * for problem types whose steps do not read as a worked path; the caller
  * then prints the bare answer, exactly like the answers-only key.
  */
-export function workedSolutionLines(p: MathProblem): string[] {
+export interface WorkedStepRow {
+  text: string;
+  reason: string;
+}
+
+/**
+ * The worked solution as structured rows: the step itself and its reason
+ * kept separate, so the key can lay them out the way textbooks do, the
+ * step in the left column and the reason in the right column, instead of
+ * one merged line. Same extraction and caps as workedSolutionLines.
+ */
+export function workedStepRows(p: MathProblem): WorkedStepRow[] {
   const steps = (p as { steps?: unknown }).steps;
   if (!Array.isArray(steps)) return [];
-  const lines: string[] = [];
+  const rows: WorkedStepRow[] = [];
   for (const raw of steps) {
     if (!raw || typeof raw !== "object") continue;
     const s = raw as {
@@ -404,28 +415,31 @@ export function workedSolutionLines(p: MathProblem): string[] {
       reason?: unknown;
       blanks?: unknown;
     };
-    let line = "";
+    let text = "";
     if (typeof s.instruction === "string" && s.instruction.trim()) {
-      line = latexToText(s.instruction).trim();
+      text = latexToText(s.instruction).trim();
       if (Array.isArray(s.blanks)) {
         for (const b of s.blanks as { label?: string; answer?: string }[]) {
           if (!b || b.answer == null) continue;
           const revealed = revealedBlankText(s.instruction, b.label ?? "", String(b.answer));
-          if (revealed && !line.includes(revealed)) line = line ? `${line} ${revealed}` : revealed;
+          if (revealed && !text.includes(revealed)) text = text ? `${text} ${revealed}` : revealed;
         }
       }
-      if (typeof s.reason === "string" && s.reason.trim()) {
-        line += ` (${latexToText(s.reason)})`;
-      }
     } else if (typeof s.statement === "string" && s.statement.trim()) {
-      line = latexToText(s.statement).trim();
-      if (typeof s.reason === "string" && s.reason.trim()) {
-        line += ` (${latexToText(s.reason)})`;
-      }
+      text = latexToText(s.statement).trim();
     }
-    line = line.replace(/\s+/g, " ").trim();
-    if (line && lines[lines.length - 1] !== line) lines.push(line);
-    if (lines.length >= 6) break;
+    const reason =
+      typeof s.reason === "string" && s.reason.trim() ? latexToText(s.reason).trim() : "";
+    text = text.replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    const prev = rows[rows.length - 1];
+    if (prev && prev.text === text && prev.reason === reason) continue;
+    rows.push({ text, reason });
+    if (rows.length >= 6) break;
   }
-  return lines;
+  return rows;
+}
+
+export function workedSolutionLines(p: MathProblem): string[] {
+  return workedStepRows(p).map((r) => (r.reason ? `${r.text} (${r.reason})` : r.text));
 }
