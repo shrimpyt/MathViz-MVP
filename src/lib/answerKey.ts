@@ -228,6 +228,11 @@ export function latexToText(input: string | number | null | undefined): string {
   }
   s = s.replace(/\\sqrt(?![a-zA-Z{[])/g, "√");
 
+  // Some factories store answers with doubled backslashes ("x \\leq -3" as
+  // literal text). Collapse a doubled backslash before a letter so the
+  // symbol table below still sees the command.
+  s = s.replace(/\\\\(?=[a-zA-Z])/g, "\\");
+
   // Common commands → unicode
   for (const [re, rep] of SYMBOLS) {
     s = s.replace(re, rep);

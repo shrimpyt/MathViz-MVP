@@ -1470,6 +1470,18 @@ export function PdfVersionPages({
   };
 
   /** Answer-key row: classical mode reveals reasons; FRQ/SAT add justifications. */
+  // In the worked key styles, a proof's worked lines already carry each
+  // step's reason, so the ", Reasons: ..." tail formatAnswer appends for
+  // the answers-only key is dropped to avoid printing the reasons twice.
+  const keyAnswerText = (problem: MathProblem) => {
+    const t = formatAnswer(problem);
+    if (keyStyle !== 'answers' && problem.type === 'Proof') {
+      const cut = t.indexOf(', Reasons:');
+      if (cut > 0) return t.slice(0, cut);
+    }
+    return t;
+  };
+
   const renderKeyAnswer = (problem: MathProblem) => {
     if (isClassicalDoc) {
       return (
@@ -1502,14 +1514,14 @@ export function PdfVersionPages({
     const worked = keyStyle === 'worked' ? workedSolutionLines(problem) : [];
     if (worked.length === 0) {
       return (
-        <Text style={styles.keyAnswer}>{pdfSafeText(formatAnswer(problem))}</Text>
+        <Text style={styles.keyAnswer}>{pdfSafeText(keyAnswerText(problem))}</Text>
       );
     }
     // One Text with nested spans: sibling Texts in a View overlap the bold
     // answer line in this row layout, nested spans flow correctly.
     return (
       <Text style={styles.keyAnswer}>
-        {pdfSafeText(formatAnswer(problem))}
+        {pdfSafeText(keyAnswerText(problem))}
         {worked.map((line, i) => (
           <Text key={i} style={styles.keyJust}>
             {"\n"}
@@ -1676,12 +1688,22 @@ export function PdfVersionPages({
                       {item ? renderScaledDiagram(item) : null}
                       {worked.length > 0 ? (
                         <Text style={[styles.keyJust, { marginLeft: 26 }]}>
-                          {worked.join('\n')}
+                          {worked.map((line, i) => (
+                            <Text key={i}>
+                              {i > 0 ? '\n' : ''}
+                              {pdfSafeText(line)}
+                            </Text>
+                          ))}
+                          {'\n\n'}
+                          <Text style={styles.keyAnswer}>
+                            Answer: {pdfSafeText(keyAnswerText(problem))}
+                          </Text>
                         </Text>
-                      ) : null}
-                      <Text style={[styles.keyAnswer, { marginLeft: 26, marginTop: 3 }]}>
-                        Answer: {pdfSafeText(formatAnswer(problem))}
-                      </Text>
+                      ) : (
+                        <Text style={[styles.keyAnswer, { marginLeft: 26, marginTop: 3 }]}>
+                          Answer: {pdfSafeText(keyAnswerText(problem))}
+                        </Text>
+                      )}
                     </View>
                   );
                 })
