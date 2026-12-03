@@ -333,7 +333,7 @@ interface DraftFile {
   difficulty: DifficultyLevel;
   includeAnswerKey: boolean;
   /** Missing in drafts saved before the worked key existed; those load as answers-only. */
-  keyStyle?: "answers" | "worked";
+  keyStyle?: "answers" | "worked" | "questions";
   wordProblems?: boolean;
   includeDiagrams?: boolean;
   /** Missing in drafts saved before topic mixing; those load grouped. */
@@ -362,7 +362,7 @@ export default function WorksheetGenerator() {
   const clampCount = (n: number) => Math.min(25, Math.max(1, Math.floor(n)));
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(2);
   const [includeAnswerKey, setIncludeAnswerKey] = useState(true);
-  const [keyStyle, setKeyStyle] = useState<"answers" | "worked">("answers");
+  const [keyStyle, setKeyStyle] = useState<"answers" | "worked" | "questions">("answers");
   const [wordProblems, setWordProblems] = useState(false);
   const [includeDiagrams, setIncludeDiagrams] = useState(true);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -3369,8 +3369,8 @@ function StepReview({
   standards: string;
   includeAnswerKey: boolean;
   setIncludeAnswerKey: (b: boolean) => void;
-  keyStyle: "answers" | "worked";
-  setKeyStyle: (s: "answers" | "worked") => void;
+  keyStyle: "answers" | "worked" | "questions";
+  setKeyStyle: (s: "answers" | "worked" | "questions") => void;
   classicalGroups: ClassicalGroup[] | undefined;
   seed: number;
   setSeed: (n: number) => void;
@@ -3543,12 +3543,13 @@ function StepReview({
           <FormControl size="small" sx={{ mr: 1, minWidth: 190 }}>
             <Select
               value={keyStyle}
-              onChange={(e) => setKeyStyle(e.target.value as "answers" | "worked")}
+              onChange={(e) => setKeyStyle(e.target.value as "answers" | "worked" | "questions")}
               sx={{ fontSize: '0.8125rem' }}
               aria-label="Answer key style"
             >
               <MenuItem value="answers" sx={{ fontSize: '0.8125rem' }}>Key: answers only</MenuItem>
               <MenuItem value="worked" sx={{ fontSize: '0.8125rem' }}>Key: with worked solutions</MenuItem>
+              <MenuItem value="questions" sx={{ fontSize: '0.8125rem' }}>Key: questions + worked solutions</MenuItem>
             </Select>
           </FormControl>
         ) : null}
