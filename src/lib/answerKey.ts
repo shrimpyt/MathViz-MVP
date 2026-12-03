@@ -378,3 +378,49 @@ export function revealedBlankText(instruction: string, label: string, answer: st
   }
   return ans;
 }
+
+/**
+ * Worked-solution lines for the "worked" answer key style: each generated
+ * step with its blanks revealed, so the key shows the path and not just the
+ * destination. Written to be followed by whoever is checking the work, a
+ * teacher, a tutor, or a homeschool parent teaching from the key. Returns []
+ * for problem types whose steps do not read as a worked path; the caller
+ * then prints the bare answer, exactly like the answers-only key.
+ */
+export function workedSolutionLines(p: MathProblem): string[] {
+  const steps = (p as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return [];
+  const lines: string[] = [];
+  for (const raw of steps) {
+    if (!raw || typeof raw !== "object") continue;
+    const s = raw as {
+      instruction?: unknown;
+      statement?: unknown;
+      reason?: unknown;
+      blanks?: unknown;
+    };
+    let line = "";
+    if (typeof s.instruction === "string" && s.instruction.trim()) {
+      line = latexToText(s.instruction).trim();
+      if (Array.isArray(s.blanks)) {
+        for (const b of s.blanks as { label?: string; answer?: string }[]) {
+          if (!b || b.answer == null) continue;
+          const revealed = revealedBlankText(s.instruction, b.label ?? "", String(b.answer));
+          if (revealed && !line.includes(revealed)) line = line ? `${line} ${revealed}` : revealed;
+        }
+      }
+      if (typeof s.reason === "string" && s.reason.trim()) {
+        line += ` (${latexToText(s.reason)})`;
+      }
+    } else if (typeof s.statement === "string" && s.statement.trim()) {
+      line = latexToText(s.statement).trim();
+      if (typeof s.reason === "string" && s.reason.trim()) {
+        line += ` (${latexToText(s.reason)})`;
+      }
+    }
+    line = line.replace(/\s+/g, " ").trim();
+    if (line && lines[lines.length - 1] !== line) lines.push(line);
+    if (lines.length >= 6) break;
+  }
+  return lines;
+}
