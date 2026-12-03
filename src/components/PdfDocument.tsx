@@ -51,7 +51,7 @@ import type { SATDiagramParams } from "@/lib/satTypes";
 import type { CalcGraphParams } from "@/lib/factories/CalculusUtils";
 import type { ClassicalGroup } from "./EuclidEngine";
 import { TrigSVGParams } from "@/lib/types";
-import { latexToText, formatAnswer, pdfSafeText } from "@/lib/answerKey";
+import { latexToText, formatAnswer, pdfSafeText, workedSolutionLines } from "@/lib/answerKey";
 import type { Presentation } from "../lib/accommodations";
 import { DEFAULT_PRESENTATION } from "../lib/accommodations";
 import { pdfFamily } from "./pdfFonts";
@@ -745,6 +745,10 @@ export interface PdfDocumentProps {
   standard?: string;
   /** Append an answer-key page. Defaults to true. */
   includeAnswerKey?: boolean;
+  /** Answer-key detail: 'answers' (default) prints final answers only;
+      'worked' adds each problem's worked steps under its answer, so the key
+      can be taught from as well as checked against. */
+  keyStyle?: "answers" | "worked";
   /** Per-entry problem groups for Classical Notes mode (built by WorksheetGenerator). */
   classicalGroups?: ClassicalGroup[];
   /** Worksheet seed, drives deterministic margin-prompt rotation in Classical mode. */
@@ -784,6 +788,7 @@ export function PdfVersionPages({
   docType = 'worksheet',
   standard = 'Texas TEKS Geometry',
   includeAnswerKey = true,
+  keyStyle = 'answers',
   classicalGroups,
   seed = 1,
   presentation = DEFAULT_PRESENTATION,
@@ -1492,8 +1497,24 @@ export function PdfVersionPages({
         </View>
       );
     }
+    const worked = keyStyle === 'worked' ? workedSolutionLines(problem) : [];
+    if (worked.length === 0) {
+      return (
+        <Text style={styles.keyAnswer}>{pdfSafeText(formatAnswer(problem))}</Text>
+      );
+    }
+    // One Text with nested spans: sibling Texts in a View overlap the bold
+    // answer line in this row layout, nested spans flow correctly.
     return (
-      <Text style={styles.keyAnswer}>{pdfSafeText(formatAnswer(problem))}</Text>
+      <Text style={styles.keyAnswer}>
+        {pdfSafeText(formatAnswer(problem))}
+        {worked.map((line, i) => (
+          <Text key={i} style={styles.keyJust}>
+            {"\n"}
+            {pdfSafeText(line)}
+          </Text>
+        ))}
+      </Text>
     );
   };
 

@@ -7,6 +7,8 @@ import {
   Button,
   TextField,
   MenuItem,
+  FormControl,
+  Select,
   Tooltip,
   FormControlLabel,
   Switch,
@@ -330,6 +332,8 @@ interface DraftFile {
   framework?: StandardsFramework;
   difficulty: DifficultyLevel;
   includeAnswerKey: boolean;
+  /** Missing in drafts saved before the worked key existed; those load as answers-only. */
+  keyStyle?: "answers" | "worked";
   wordProblems?: boolean;
   includeDiagrams?: boolean;
   /** Missing in drafts saved before topic mixing; those load grouped. */
@@ -358,6 +362,7 @@ export default function WorksheetGenerator() {
   const clampCount = (n: number) => Math.min(25, Math.max(1, Math.floor(n)));
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(2);
   const [includeAnswerKey, setIncludeAnswerKey] = useState(true);
+  const [keyStyle, setKeyStyle] = useState<"answers" | "worked">("answers");
   const [wordProblems, setWordProblems] = useState(false);
   const [includeDiagrams, setIncludeDiagrams] = useState(true);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -860,6 +865,7 @@ export default function WorksheetGenerator() {
       docType={docType}
       standard={standards}
       includeAnswerKey={exportIncludesKey}
+      keyStyle={keyStyle}
       classicalGroups={classicalGroups}
       seed={seed}
       presentation={v.presentation}
@@ -891,7 +897,7 @@ export default function WorksheetGenerator() {
       </PdfRendererDocument>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasAccommodations, versionPlan, versionQuestions, title, docType, standards, exportIncludesKey, classicalGroups, seed, mixedOrder]);
+  }, [hasAccommodations, versionPlan, versionQuestions, title, docType, standards, exportIncludesKey, keyStyle, classicalGroups, seed, mixedOrder]);
 
   // The plain (no accommodations) export. The Review step previews this exact
   // element and Export downloads the file the preview built.
@@ -904,13 +910,14 @@ export default function WorksheetGenerator() {
         docType={docType}
         standard={standards}
         includeAnswerKey={exportIncludesKey}
+        keyStyle={keyStyle}
         classicalGroups={classicalGroups}
         seed={seed}
         watermark={!isPro}
         mixedOrder={mixedOrder}
       />
     ),
-    [title, questions, advancedProblems, docType, standards, exportIncludesKey, classicalGroups, seed, isPro, mixedOrder]
+    [title, questions, advancedProblems, docType, standards, exportIncludesKey, keyStyle, classicalGroups, seed, isPro, mixedOrder]
   );
 
   // What the Review step shows: the plain export, or (with accommodations)
@@ -959,6 +966,7 @@ export default function WorksheetGenerator() {
       framework,
       difficulty,
       includeAnswerKey,
+      keyStyle,
       wordProblems,
       includeDiagrams,
       keepTopicsGrouped,
@@ -982,6 +990,7 @@ export default function WorksheetGenerator() {
     setFramework(d.framework);
     setDifficulty(d.difficulty);
     setIncludeAnswerKey(d.includeAnswerKey);
+    setKeyStyle(d.keyStyle ?? "answers");
     setWordProblems(d.wordProblems);
     setIncludeDiagrams(d.includeDiagrams);
     setKeepTopicsGrouped(d.keepTopicsGrouped);
@@ -1031,7 +1040,7 @@ export default function WorksheetGenerator() {
     if (!sessionRestored) return;
     writeBuilderSession(sessionStore(), { settings: currentSettings(), step });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionRestored, step, docType, customTitle, selectedTopicIds, seed, count, topicCounts, advancedCounts, framework, difficulty, includeAnswerKey, wordProblems, includeDiagrams, keepTopicsGrouped]);
+  }, [sessionRestored, step, docType, customTitle, selectedTopicIds, seed, count, topicCounts, advancedCounts, framework, difficulty, includeAnswerKey, keyStyle, wordProblems, includeDiagrams, keepTopicsGrouped]);
 
   // ── Saved library (Pro) ──
   const [libraryMsg, setLibraryMsg] = useState<{ severity: 'success' | 'error'; text: string } | null>(null);
@@ -1360,6 +1369,8 @@ export default function WorksheetGenerator() {
             standards={standards}
             includeAnswerKey={includeAnswerKey}
             setIncludeAnswerKey={setIncludeAnswerKey}
+            keyStyle={keyStyle}
+            setKeyStyle={setKeyStyle}
             classicalGroups={classicalGroups}
             seed={seed}
             setSeed={setSeed}
@@ -3318,6 +3329,8 @@ function StepReview({
   standards,
   includeAnswerKey,
   setIncludeAnswerKey,
+  keyStyle,
+  setKeyStyle,
   classicalGroups,
   seed,
   setSeed,
@@ -3356,6 +3369,8 @@ function StepReview({
   standards: string;
   includeAnswerKey: boolean;
   setIncludeAnswerKey: (b: boolean) => void;
+  keyStyle: "answers" | "worked";
+  setKeyStyle: (s: "answers" | "worked") => void;
   classicalGroups: ClassicalGroup[] | undefined;
   seed: number;
   setSeed: (n: number) => void;
@@ -3524,6 +3539,19 @@ function StepReview({
           label={<Typography sx={{ fontSize: '0.8125rem', fontWeight: 500, color: color.text }}>Answer key{isPro ? '' : ' (Pro)'}</Typography>}
           sx={{ ml: 0, mr: 1 }}
         />
+        {isPro && includeAnswerKey ? (
+          <FormControl size="small" sx={{ mr: 1, minWidth: 190 }}>
+            <Select
+              value={keyStyle}
+              onChange={(e) => setKeyStyle(e.target.value as "answers" | "worked")}
+              sx={{ fontSize: '0.8125rem' }}
+              aria-label="Answer key style"
+            >
+              <MenuItem value="answers" sx={{ fontSize: '0.8125rem' }}>Key: answers only</MenuItem>
+              <MenuItem value="worked" sx={{ fontSize: '0.8125rem' }}>Key: with worked solutions</MenuItem>
+            </Select>
+          </FormControl>
+        ) : null}
         {mounted && selectedModules.length > 0 && gateReason ? (
           <Button
             variant="contained"
