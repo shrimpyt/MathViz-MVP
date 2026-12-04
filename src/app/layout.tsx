@@ -7,8 +7,8 @@ const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfa
 const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito", weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: "Euclid Engine | Math Worksheet Generator",
-  description: "Generate fresh, mathematically correct math worksheets with answer keys. Pick topics, set difficulty, preview, and print PDFs.",
+  title: "Euclid Engine | Math worksheets that show their work",
+  description: "Math worksheets that show their work: fresh, mathematically correct practice with answer keys that explain every step. Pick topics, set difficulty, preview, and print PDFs.",
 };
 
 export default function RootLayout({

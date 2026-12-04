@@ -1305,7 +1305,15 @@ export default function WorksheetGenerator() {
           overflowY: 'auto',
         }}
       >
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: { xs: 2, md: 3 }, py: 1 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: { xs: 2, md: 3 }, py: 1 }}>
+          <Box>
+            <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
+              Euclid Engine
+            </Typography>
+            <Typography sx={{ fontSize: '0.75rem', color: color.textMuted, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+              Math worksheets that show their work
+            </Typography>
+          </Box>
           <AccountControl account={account} onAccountChange={setAccount} open={signInOpen} setOpen={setSignInOpen} />
         </Box>
         <QuickStart onGenerate={handleQuickGenerate} onAllOptions={chooseAllOptions} isPro={isPro} />
@@ -1959,9 +1967,14 @@ function WizardTopbar({
         flexShrink: 0,
       }}
     >
-      <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', flexShrink: 0 }}>
-        Euclid Engine
-      </Typography>
+      <Box sx={{ flexShrink: 0 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
+          Euclid Engine
+        </Typography>
+        <Typography sx={{ fontSize: '0.75rem', color: color.textMuted, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+          Math worksheets that show their work
+        </Typography>
+      </Box>
 
       <Box
         component="nav"

@@ -89,6 +89,14 @@ export default function PricingPage() {
           >
             Back to the worksheet tool
           </Button>
+          <Typography sx={{ mb: 2 }}>
+            <Box component="span" sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}>
+              Euclid Engine
+            </Box>{" "}
+            <Box component="span" sx={{ color: color.textMuted, fontSize: "0.875rem" }}>
+              Math worksheets that show their work
+            </Box>
+          </Typography>
           <Typography
             component="h1"
             sx={{ fontSize: { xs: "1.75rem", md: "2.25rem" }, fontWeight: 700, letterSpacing: "-0.025em", lineHeight: 1.2, mb: 2, maxWidth: "30ch" }}

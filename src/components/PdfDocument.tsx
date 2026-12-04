@@ -1652,7 +1652,7 @@ export function PdfVersionPages({
       <Text
         style={styles.footerText}
         render={({ pageNumber }) =>
-          `${watermark ? 'Made with Euclid Engine Free  ·  ' : 'Euclid Engine  ·  '}Page ${pageNumber}`
+          `${watermark ? 'Made with Euclid Engine Free  ·  ' : 'Euclid Engine · Math worksheets that show their work  ·  '}Page ${pageNumber}`
         }
       />
     </View>
