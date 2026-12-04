@@ -154,6 +154,106 @@ export async function fetchFoundersOffer(): Promise<FoundersOffer | null> {
   return api<FoundersOffer>("/founders");
 }
 
+/** ── Invite links ──────────────────────────────────────────────────────────
+ *  A link like /invite?t=<token> grants Founder Pro to the account that
+ *  claims it while signed in. The /invite page stashes the token here;
+ *  the worksheet tool claims it as soon as the account is signed in. */
+
+export const INVITE_TOKEN_KEY = "euclid-invite-token";
+
+export function stashInviteToken(token: string): void {
+  try {
+    localStorage.setItem(INVITE_TOKEN_KEY, token);
+  } catch {
+    // Storage unavailable: the /invite page can still claim in place.
+  }
+}
+
+export function readInviteToken(): string | null {
+  try {
+    return localStorage.getItem(INVITE_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearInviteToken(): void {
+  try {
+    localStorage.removeItem(INVITE_TOKEN_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+export type InviteCheck =
+  | "valid"
+  | "not_found"
+  | "revoked"
+  | "expired"
+  | "used_up"
+  | "unavailable";
+
+/** Whether an invite link can still be claimed. Says nothing about who
+ *  the invite was made for. */
+export async function checkInvite(token: string): Promise<InviteCheck> {
+  const res = await api<{ valid: boolean; reason?: string }>(
+    `/invite/check?token=${encodeURIComponent(token)}`,
+  );
+  if (!res) return "unavailable";
+  if (res.valid) return "valid";
+  const r = res.reason;
+  return r === "revoked" || r === "expired" || r === "used_up" ? r : "not_found";
+}
+
+export type InviteClaim =
+  | { ok: true; account: AccountState }
+  | {
+      ok: false;
+      reason:
+        | "not_signed_in"
+        | "not_found"
+        | "revoked"
+        | "expired"
+        | "used_up"
+        | "unavailable";
+    };
+
+/** Claim an invite for the signed-in account. On success the returned
+ *  account is already Pro (Founder), ready to hand to setAccount. */
+export async function redeemInvite(token: string): Promise<InviteClaim> {
+  try {
+    const res = await fetch(`${API_BASE}/invite/redeem`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    const body = (await res.json().catch(() => null)) as
+      | (MeResponse & { error?: string })
+      | null;
+    if (res.ok && body && typeof body.email === "string") {
+      return {
+        ok: true,
+        account: {
+          status: "signed-in",
+          email: body.email,
+          plan: body.plan,
+          used: body.used,
+          limit: body.plan === "pro" ? null : FREE_GENERATION_LIMIT,
+        },
+      };
+    }
+    if (res.status === 401) return { ok: false, reason: "not_signed_in" };
+    const err = body?.error;
+    if (err === "revoked" || err === "expired" || err === "used_up" || err === "not_found") {
+      return { ok: false, reason: err };
+    }
+    return { ok: false, reason: "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
 /** Create a Stripe Checkout session and return its URL, or null. */
 export async function createCheckoutUrl(
   kind: CheckoutKind,

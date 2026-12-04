@@ -89,7 +89,11 @@ export default function PricingPage() {
           >
             Back to the worksheet tool
           </Button>
-          <Typography sx={{ mb: 2 }}>
+          <Typography
+            component="a"
+            href="/"
+            sx={{ mb: 2, display: "inline-block", color: "inherit", textDecoration: "none" }}
+          >
             <Box component="span" sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}>
               Euclid Engine
             </Box>{" "}

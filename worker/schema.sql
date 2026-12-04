@@ -139,6 +139,20 @@ CREATE TABLE IF NOT EXISTS preview_visits (
   created_at INTEGER NOT NULL
 );
 
+-- Invite links: a token (stored only as its sha256) that grants the
+-- founders flag to whichever account claims it while signed in. Created
+-- out of band by the operator; see worker/src/invites.ts.
+CREATE TABLE IF NOT EXISTS invites (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,             -- sha256 of the token in the link
+  note TEXT NOT NULL DEFAULT '',               -- who the link was made for (operator only)
+  max_uses INTEGER NOT NULL DEFAULT 1,
+  uses INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL,                 -- unix seconds
+  revoked INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_hash ON sessions(token_hash);
 CREATE INDEX IF NOT EXISTS idx_tokens_hash ON magic_tokens(token_hash);

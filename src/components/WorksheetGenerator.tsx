@@ -97,6 +97,9 @@ import {
   fetchTaughtShelf,
   markTaughtLessons,
   removeTaughtLessons,
+  readInviteToken,
+  clearInviteToken,
+  redeemInvite,
 } from '../lib/account';
 import {
   countForTopic,
@@ -461,8 +464,46 @@ export default function WorksheetGenerator() {
       live = false;
     };
   }, [account.status, account.email]);
+  // ── Invite links ──
+  // A pending invite (stashed by the /invite page) is claimed as soon as
+  // the account is signed in. Claimed, or refused for a reason that won't
+  // change (expired, used up, revoked, unknown), the token is dropped; a
+  // network failure leaves it in place for the next visit.
+  const inviteClaimTried = useRef(false);
+  useEffect(() => {
+    if (account.status !== 'signed-in' || inviteClaimTried.current) return;
+    const token = readInviteToken();
+    if (!token) return;
+    inviteClaimTried.current = true;
+    let live = true;
+    redeemInvite(token).then((claim) => {
+      if (!live) return;
+      if (claim.ok) {
+        clearInviteToken();
+        setAccount(claim.account);
+      } else if (claim.reason !== 'unavailable' && claim.reason !== 'not_signed_in') {
+        clearInviteToken();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [account.status, account.email]);
   // ── Wizard step: 0 Format · 1 Topics · 2 Accommodations · 3 Review ──
   const [step, setStep] = useState(0);
+  // The wordmark in the top corner is the home button: back to the
+  // quick-start front door, wizard reset to its first step. Picks and
+  // settings are kept, so "All options" re-enters where they left off
+  // only in content, not in step position.
+  const goHome = () => {
+    chooseQuickStart();
+    setStep(0);
+    try {
+      window.scrollTo({ top: 0 });
+    } catch {
+      // Scrolling is a nicety, not a requirement.
+    }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   // ── IEP accommodations ──
@@ -1306,7 +1347,14 @@ export default function WorksheetGenerator() {
         }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: { xs: 2, md: 3 }, py: 1 }}>
-          <Box>
+          <Box
+            component="button"
+            type="button"
+            onClick={goHome}
+            aria-label="Euclid Engine: back to the start"
+            title="Back to the start"
+            sx={{ background: 'none', border: 'none', p: 0, m: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' }}
+          >
             <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
               Euclid Engine
             </Typography>
@@ -1341,6 +1389,7 @@ export default function WorksheetGenerator() {
       <WizardTopbar
         step={step}
         goTo={goToStep}
+        onHome={goHome}
         accountControl={
           <AccountControl account={account} onAccountChange={setAccount} open={signInOpen} setOpen={setSignInOpen} />
         }
@@ -1944,10 +1993,12 @@ const WIZARD_STEPS = ['Format', 'Topics', 'Accommodations', 'Review'] as const;
 function WizardTopbar({
   step,
   goTo,
+  onHome,
   accountControl,
 }: {
   step: number;
   goTo: (n: number) => void;
+  onHome: () => void;
   accountControl?: React.ReactNode;
 }) {
   return (
@@ -1967,7 +2018,14 @@ function WizardTopbar({
         flexShrink: 0,
       }}
     >
-      <Box sx={{ flexShrink: 0 }}>
+      <Box
+        component="button"
+        type="button"
+        onClick={onHome}
+        aria-label="Euclid Engine: back to the start"
+        title="Back to the start"
+        sx={{ flexShrink: 0, background: 'none', border: 'none', p: 0, m: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' }}
+      >
         <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
           Euclid Engine
         </Typography>

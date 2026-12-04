@@ -79,6 +79,12 @@ import {
   RATE_LIMIT_PREVIEW_VISITS,
   validatePreviewVisit,
 } from "./previewVisits";
+import {
+  INVITES_DDL,
+  inviteBlocker,
+  isInviteToken,
+  type InviteRow,
+} from "./invites";
 
 const SESSION_COOKIE = "euclid_session";
 
@@ -616,6 +622,65 @@ async function handleMe(env: Env, req: Request): Promise<Response> {
   });
 }
 
+// ── Invite links ─────────────────────────────────────────────────────────────
+// The table is also in schema.sql and worker/migrations. Creating it here
+// too means a deploy that lands before either is run still works.
+let invitesTableReady = false;
+async function ensureInvitesTable(env: Env): Promise<void> {
+  if (invitesTableReady) return;
+  for (const sql of INVITES_DDL) await env.DB.prepare(sql).run();
+  invitesTableReady = true;
+}
+
+async function findInvite(env: Env, token: string): Promise<InviteRow | null> {
+  return env.DB.prepare("SELECT * FROM invites WHERE token_hash = ?")
+    .bind(await sha256Hex(token))
+    .first<InviteRow>();
+}
+
+/** Public validity check for the /invite landing page: answers only
+ *  whether the link can still be used, never who it was made for. */
+async function handleInviteCheck(env: Env, req: Request): Promise<Response> {
+  await ensureInvitesTable(env);
+  const token = new URL(req.url).searchParams.get("token") ?? "";
+  if (!isInviteToken(token)) return json(req, { valid: false, reason: "not_found" });
+  const blocker = inviteBlocker(await findInvite(env, token), Math.floor(Date.now() / 1000));
+  return blocker
+    ? json(req, { valid: false, reason: blocker })
+    : json(req, { valid: true });
+}
+
+/** Claim an invite for the signed-in account: sets the founders flag
+ *  (lifetime Pro) and spends one of the invite's uses. The use is claimed
+ *  with a guarded UPDATE first, so two simultaneous claims can't both
+ *  spend the same single-use link. */
+async function handleInviteRedeem(env: Env, req: Request): Promise<Response> {
+  const user = await sessionUser(env, req);
+  if (!user) return json(req, { error: "not signed in" }, 401);
+  await ensureInvitesTable(env);
+  const body = (await req.json().catch(() => null)) as { token?: unknown } | null;
+  if (!isInviteToken(body?.token)) return json(req, { error: "not_found" }, 404);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const invite = await findInvite(env, body.token);
+  const blocker = inviteBlocker(invite, nowSec);
+  if (blocker || !invite) return json(req, { error: blocker ?? "not_found" }, 400);
+  const claim = await env.DB.prepare(
+    "UPDATE invites SET uses = uses + 1 WHERE id = ? AND uses < max_uses AND revoked = 0 AND expires_at > ?",
+  )
+    .bind(invite.id, nowSec)
+    .run();
+  if (!claim.meta || claim.meta.changes !== 1) {
+    return json(req, { error: "used_up" }, 400);
+  }
+  await env.DB.prepare("UPDATE users SET founders = 1 WHERE id = ?").bind(user.id).run();
+  const updated = (await getUserById(env, user.id)) ?? { ...user, founders: 1 };
+  return json(req, {
+    email: updated.email,
+    plan: planOf(updated),
+    used: await usageThisMonth(env, user.id),
+  });
+}
+
 // ── Saved worksheets (Pro library) ─────────────────────────────────────────
 // Each row is a worksheet's generator settings and seed (never the PDF), so
 // the app can rebuild the exact same worksheet and answer key. Saving is Pro
@@ -1131,6 +1196,8 @@ export default {
         return handleMethods(env, req);
       if (req.method === "GET" && pathname.endsWith("/founders"))
         return await handleFounders(env, req);
+      if (req.method === "GET" && pathname.endsWith("/invite/check"))
+        return await handleInviteCheck(env, req);
       // Google sign-in is a pair of top-level navigations; the state cookie
       // and PKCE verifier tie them together, not the Origin header.
       if (req.method === "GET" && pathname.endsWith("/auth/google/start"))
@@ -1173,6 +1240,8 @@ export default {
         return await handleCheckout(env, req);
       if (req.method === "POST" && pathname.endsWith("/portal"))
         return await handlePortal(env, req);
+      if (req.method === "POST" && pathname.endsWith("/invite/redeem"))
+        return await handleInviteRedeem(env, req);
       return json(req, { error: "not found" }, 404);
     } catch (err) {
       // Details (including Stripe's error text) go to the Worker log only.
