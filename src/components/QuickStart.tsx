@@ -1,13 +1,15 @@
 "use client";
 
 // QuickStart.tsx
-// The front door: one search box, an upload drop zone, a few popular
-// lessons, and one Generate button. Everything else lives in the wizard
-// behind "All options". Search and upload both run through the lesson
-// identification engine (lib/identifyLesson): it proposes, the user
-// confirms, and only confirmed lessons generate.
+// The front door: two choices (Worksheet or Test), a few popular lessons,
+// and one Generate button. Everything else lives in the wizard behind
+// "All options". Below the main flow, an upload drop zone runs a dropped
+// lesson through the identification engine (lib/identifyLesson): it
+// proposes, the user confirms, and only confirmed lessons generate.
+// (A search box used to sit at the top; Trystan cut it on Dec 8, 2026 so
+// the page stays focused on making worksheets and tests.)
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -21,6 +23,7 @@ import {
 import { CURRICULUM_REGISTRY } from "../modules/CurriculumRegistry";
 import { identifyLessons, type LessonMatch } from "../lib/identifyLesson";
 import { extractPdfText } from "../lib/extractPdfText";
+import type { DocumentType } from "../core/types";
 import { color, radius } from "../core/tokens";
 
 const POPULAR_IDS = [
@@ -43,26 +46,31 @@ function topicOf(id: string): string {
   return e ? e.topicTitle : "";
 }
 
-/** Search fallback when the matcher finds nothing: plain title substring. */
-function substringSearch(query: string): LessonMatch[] {
-  const q = query.toLowerCase();
-  return CURRICULUM_REGISTRY.filter(
-    (e) => !e.underConstruction && `${e.title} ${e.topicTitle}`.toLowerCase().includes(q)
-  )
-    .slice(0, 6)
-    .map((e) => ({ entryId: e.id, title: e.title, score: 1, codes: [], terms: [] }));
-}
+export type QuickDocKind = Extract<DocumentType, "worksheet" | "test">;
+
+const DOC_OPTIONS: { kind: QuickDocKind; label: string; blurb: string }[] = [
+  {
+    kind: "worksheet",
+    label: "Worksheet",
+    blurb: "Practice problems for classwork, homework, or extra reps.",
+  },
+  {
+    kind: "test",
+    label: "Test",
+    blurb: "A scored assessment on the same lessons, ready to print.",
+  },
+];
 
 export default function QuickStart({
   onGenerate,
   onAllOptions,
   isPro,
 }: {
-  onGenerate: (lessonIds: string[], perLessonCount: number) => void;
+  onGenerate: (lessonIds: string[], perLessonCount: number, kind: QuickDocKind) => void;
   onAllOptions: () => void;
   isPro: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const [docKind, setDocKind] = useState<QuickDocKind>("worksheet");
   const [selected, setSelected] = useState<string[]>([]);
   const [count, setCount] = useState(10);
   const [proposals, setProposals] = useState<LessonMatch[] | null>(null);
@@ -72,13 +80,6 @@ export default function QuickStart({
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const results = useMemo<LessonMatch[]>(() => {
-    const q = query.trim();
-    if (q.length < 3) return [];
-    const found = identifyLessons(q, 6);
-    return found.length > 0 ? found : substringSearch(q);
-  }, [query]);
 
   const addLesson = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -90,7 +91,7 @@ export default function QuickStart({
     if (found.length === 0) {
       setProposals(null);
       setUploadMsg(
-        `We could not match any lesson from that ${source}. Try the search box above, or open All options to browse every lesson.`
+        `We could not match any lesson from that ${source}. Pick one of the popular lessons above, or open All options to browse every lesson.`
       );
       return;
     }
@@ -110,7 +111,7 @@ export default function QuickStart({
         const text = await extractPdfText(await file.arrayBuffer());
         if (text.length < 40) {
           setUploadMsg(
-            "That PDF has no readable text in it, which usually means it is a scan or a photo. Paste the lesson text instead, or find the lesson with the search box above."
+            "That PDF has no readable text in it, which usually means it is a scan or a photo. Paste the lesson text instead, or pick from the popular lessons above."
           );
         } else {
           runIdentify(text, "PDF");
@@ -129,77 +130,90 @@ export default function QuickStart({
     setUploadMsg(null);
   };
 
-  const rowSx = {
-    display: "flex",
-    alignItems: "center",
-    gap: 1.5,
-    width: "100%",
-    textAlign: "left",
-    justifyContent: "flex-start",
-    py: 1,
-    px: 1.5,
-    borderRadius: `${radius.md}px`,
-    "&:hover": { bgcolor: color.surfaceHover ?? "action.hover" },
-  } as const;
-
   return (
     <Box sx={{ width: "100%", maxWidth: 720, mx: "auto", px: 2, py: { xs: 3, md: 5 } }}>
       <Typography component="h2" sx={{ fontSize: "1.5rem", fontWeight: 600, color: color.text, mb: 0.5 }}>
-        What are you practicing?
+        Make a worksheet or a test
       </Typography>
       <Typography sx={{ color: color.textMuted, fontSize: "0.9375rem", mb: 3 }}>
-        Search for a lesson, or drop in the one you are already teaching, and we will build the practice set.
+        Pick what you are making, pick a lesson, and we will build it with an answer key that shows its work.
       </Typography>
 
-      <TextField
-        fullWidth
-        autoFocus
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Try: graphing inequalities on a number line"
-        inputProps={{ "aria-label": "Search lessons" }}
-      />
-
-      {query.trim().length >= 3 && (
-        <Box sx={{ mt: 1.5 }} role="list" aria-label="Matching lessons">
-          {results.length === 0 && (
-            <Typography sx={{ color: color.textMuted, fontSize: "0.875rem", py: 1 }}>
-              No lesson matches that yet. Try different words, or open All options to browse.
-            </Typography>
-          )}
-          {results.map((m) => (
-            <Button key={m.entryId} sx={rowSx} onClick={() => addLesson(m.entryId)}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: "0.9375rem", fontWeight: 550, color: color.text }}>
-                  {titleOf(m.entryId)}
-                </Typography>
-                <Typography sx={{ fontSize: "0.8125rem", color: color.textMuted }}>
-                  {topicOf(m.entryId)}
-                  {m.codes.length > 0 && ` · matches ${m.codes.join(", ")}`}
-                  {m.terms.length > 0 && ` · ${m.terms.slice(0, 3).join(", ")}`}
-                </Typography>
-              </Box>
-              <Typography sx={{ fontSize: "0.8125rem", color: color.textMuted }}>
-                {selected.includes(m.entryId) ? "Added" : "Add"}
+      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 4 }} role="group" aria-label="What are you making?">
+        {DOC_OPTIONS.map((opt) => {
+          const active = docKind === opt.kind;
+          return (
+            <Box
+              key={opt.kind}
+              component="button"
+              type="button"
+              onClick={() => setDocKind(opt.kind)}
+              aria-pressed={active}
+              sx={{
+                flex: "1 1 240px",
+                textAlign: "left",
+                cursor: "pointer",
+                font: "inherit",
+                color: "inherit",
+                bgcolor: active ? (color.surfaceHover ?? "action.hover") : color.surface,
+                border: `2px solid ${active ? color.accent : color.border}`,
+                borderRadius: `${radius.xl}px`,
+                p: 2.5,
+              }}
+            >
+              <Typography sx={{ fontSize: "1.125rem", fontWeight: 700, color: color.text, mb: 0.5 }}>
+                {opt.label}
               </Typography>
-            </Button>
-          ))}
-        </Box>
-      )}
+              <Typography sx={{ fontSize: "0.875rem", color: color.textMuted, lineHeight: 1.5 }}>
+                {opt.blurb}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Box>
 
-      {query.trim().length < 3 && (
-        <Box sx={{ mt: 3 }}>
-          <Typography sx={{ fontSize: "0.8125rem", color: color.textMuted, mb: 1 }}>Popular right now</Typography>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            {POPULAR_IDS.filter((id) => byId.has(id)).map((id) => (
-              <Chip
-                key={id}
-                label={titleOf(id)}
-                onClick={() => addLesson(id)}
-                variant={selected.includes(id) ? "filled" : "outlined"}
-              />
+      <Typography sx={{ fontSize: "0.8125rem", color: color.textMuted, mb: 1 }}>
+        Start with a popular lesson
+      </Typography>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+        {POPULAR_IDS.filter((id) => byId.has(id)).map((id) => (
+          <Chip
+            key={id}
+            label={titleOf(id)}
+            onClick={() => addLesson(id)}
+            variant={selected.includes(id) ? "filled" : "outlined"}
+          />
+        ))}
+      </Box>
+
+      {selected.length > 0 && (
+        <Box sx={{ mt: 4, borderTop: `1px solid ${color.border}`, pt: 3 }}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
+            {selected.map((id) => (
+              <Chip key={id} label={titleOf(id)} onDelete={() => removeLesson(id)} />
             ))}
           </Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Button size="small" variant="outlined" disabled={count <= 1} onClick={() => setCount(count - 1)} aria-label="Fewer problems">
+                −
+              </Button>
+              <Typography sx={{ fontSize: "0.9375rem", minWidth: 110, textAlign: "center" }}>
+                {count} problems each
+              </Typography>
+              <Button size="small" variant="outlined" disabled={count >= 25} onClick={() => setCount(count + 1)} aria-label="More problems">
+                +
+              </Button>
+            </Box>
+            <Button variant="contained" size="large" onClick={() => onGenerate(selected, count, docKind)}>
+              Generate {docKind === "test" ? "test" : "worksheet"}
+            </Button>
+          </Box>
+          <Typography sx={{ mt: 1.5, fontSize: "0.8125rem", color: color.textMuted }}>
+            {isPro
+              ? "Includes the answer key with worked solutions your students and parents can follow."
+              : `Includes a printable ${docKind === "test" ? "test" : "worksheet"}. Pro adds the answer key with worked solutions.`}
+          </Typography>
         </Box>
       )}
 
@@ -291,37 +305,6 @@ export default function QuickStart({
           <Button sx={{ mt: 1 }} variant="contained" size="small" disabled={checked.size === 0} onClick={addCheckedProposals}>
             Add selected lessons
           </Button>
-        </Box>
-      )}
-
-      {selected.length > 0 && (
-        <Box sx={{ mt: 4, borderTop: `1px solid ${color.border}`, pt: 3 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
-            {selected.map((id) => (
-              <Chip key={id} label={titleOf(id)} onDelete={() => removeLesson(id)} />
-            ))}
-          </Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Button size="small" variant="outlined" disabled={count <= 1} onClick={() => setCount(count - 1)} aria-label="Fewer problems">
-                −
-              </Button>
-              <Typography sx={{ fontSize: "0.9375rem", minWidth: 110, textAlign: "center" }}>
-                {count} problems each
-              </Typography>
-              <Button size="small" variant="outlined" disabled={count >= 25} onClick={() => setCount(count + 1)} aria-label="More problems">
-                +
-              </Button>
-            </Box>
-            <Button variant="contained" size="large" onClick={() => onGenerate(selected, count)}>
-              Generate worksheet
-            </Button>
-          </Box>
-          <Typography sx={{ mt: 1.5, fontSize: "0.8125rem", color: color.textMuted }}>
-            {isPro
-              ? "Includes the answer key with worked solutions your students and parents can follow."
-              : "Includes a printable worksheet. Pro adds the answer key with worked solutions."}
-          </Typography>
         </Box>
       )}
 

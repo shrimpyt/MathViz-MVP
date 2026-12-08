@@ -54,7 +54,7 @@ import { PDFDownloadLink, Document as PdfRendererDocument } from '@react-pdf/ren
 import type { DocumentProps } from '@react-pdf/renderer';
 import PdfDocument, { PdfVersionPages, AccommodationDividerPage } from './PdfDocument';
 import PdfPagePreview from './PdfPagePreview';
-import QuickStart from './QuickStart';
+import QuickStart, { type QuickDocKind } from './QuickStart';
 import { usePreviewVisit } from '../lib/previewVisit';
 import { EuclidEngine } from './EuclidEngine';
 import type { ClassicalGroup } from './EuclidEngine';
@@ -430,14 +430,15 @@ export default function WorksheetGenerator() {
     }
   };
   // Quick start hands off to the wizard's Review step with sane defaults:
-  // a plain worksheet, the picked lessons at the picked count, key on
-  // (questions + worked for Pro, the style a parent can teach from).
-  const handleQuickGenerate = (ids: string[], perLesson: number) => {
+  // the picked document kind (worksheet or test), the picked lessons at
+  // the picked count, key on (questions + worked for Pro, the style a
+  // parent can teach from).
+  const handleQuickGenerate = (ids: string[], perLesson: number, kind: QuickDocKind) => {
     setSelectedTopicIds(ids);
     setAdvancedCounts(false);
     setTopicCounts({});
     setCount(perLesson);
-    setDocType('worksheet');
+    setDocType(kind);
     setIncludeAnswerKey(true);
     if (isPro) setKeyStyle('questions');
     setStep(3);
