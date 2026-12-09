@@ -80,6 +80,7 @@ export default function QuickStart({
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const lessonsRef = useRef<HTMLElement>(null);
   const generateRef = useRef<HTMLDivElement>(null);
   const prevSelectedCount = useRef(0);
 
@@ -159,7 +160,14 @@ export default function QuickStart({
               key={opt.kind}
               component="button"
               type="button"
-              onClick={() => setDocKind(opt.kind)}
+              onClick={() => {
+                setDocKind(opt.kind);
+                // Move him forward: bring the lesson picker into view so
+                // the next step is on screen, not a scroll away.
+                requestAnimationFrame(() =>
+                  lessonsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                );
+              }}
               aria-pressed={active}
               sx={{
                 flex: "1 1 240px",
@@ -184,8 +192,8 @@ export default function QuickStart({
         })}
       </Box>
 
-      <Typography sx={{ fontSize: "0.8125rem", color: color.textMuted, mb: 1 }}>
-        Start with a popular lesson
+      <Typography ref={lessonsRef} sx={{ fontSize: "0.8125rem", color: color.textMuted, mb: 1, scrollMarginTop: 16 }}>
+        Pick a lesson to start
       </Typography>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         {POPULAR_IDS.filter((id) => byId.has(id)).map((id) => (
@@ -197,37 +205,6 @@ export default function QuickStart({
           />
         ))}
       </Box>
-
-      {selected.length > 0 && (
-        <Box ref={generateRef} sx={{ mt: 4, borderTop: `1px solid ${color.border}`, pt: 3, scrollMarginBottom: 24 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
-            {selected.map((id) => (
-              <Chip key={id} label={titleOf(id)} onDelete={() => removeLesson(id)} />
-            ))}
-          </Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Button size="small" variant="outlined" disabled={count <= 1} onClick={() => setCount(count - 1)} aria-label="Fewer problems">
-                −
-              </Button>
-              <Typography sx={{ fontSize: "0.9375rem", minWidth: 110, textAlign: "center" }}>
-                {count} problems each
-              </Typography>
-              <Button size="small" variant="outlined" disabled={count >= 25} onClick={() => setCount(count + 1)} aria-label="More problems">
-                +
-              </Button>
-            </Box>
-            <Button variant="contained" size="large" onClick={() => onGenerate(selected, count, docKind)}>
-              Generate {docKind === "test" ? "test" : "worksheet"}
-            </Button>
-          </Box>
-          <Typography sx={{ mt: 1.5, fontSize: "0.8125rem", color: color.textMuted }}>
-            {isPro
-              ? "Includes the answer key with worked solutions your students and parents can follow."
-              : `Includes a printable ${docKind === "test" ? "test" : "worksheet"}. Pro adds the answer key with worked solutions.`}
-          </Typography>
-        </Box>
-      )}
 
       <Divider sx={{ my: 4 }} />
 
@@ -325,6 +302,53 @@ export default function QuickStart({
           All options: document types, IEP accommodations, versions, and more
         </Button>
       </Box>
+
+      {selected.length > 0 && (
+        <Box
+          ref={generateRef}
+          sx={{
+            // The action bar rides at the bottom of the screen once a
+            // lesson is picked, so the Generate button is always in
+            // reach instead of hiding below the fold.
+            position: "sticky",
+            bottom: 0,
+            zIndex: 2,
+            mt: 4,
+            pt: 2,
+            pb: 1,
+            bgcolor: color.surface,
+            borderTop: `1px solid ${color.border}`,
+            scrollMarginBottom: 24,
+          }}
+        >
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
+            {selected.map((id) => (
+              <Chip key={id} label={titleOf(id)} onDelete={() => removeLesson(id)} />
+            ))}
+          </Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Button size="small" variant="outlined" disabled={count <= 1} onClick={() => setCount(count - 1)} aria-label="Fewer problems">
+                −
+              </Button>
+              <Typography sx={{ fontSize: "0.9375rem", minWidth: 110, textAlign: "center" }}>
+                {count} problems each
+              </Typography>
+              <Button size="small" variant="outlined" disabled={count >= 25} onClick={() => setCount(count + 1)} aria-label="More problems">
+                +
+              </Button>
+            </Box>
+            <Button variant="contained" size="large" onClick={() => onGenerate(selected, count, docKind)}>
+              Generate {docKind === "test" ? "test" : "worksheet"}
+            </Button>
+          </Box>
+          <Typography sx={{ mt: 1.5, fontSize: "0.8125rem", color: color.textMuted }}>
+            {isPro
+              ? "Includes the answer key with worked solutions your students and parents can follow."
+              : `Includes a printable ${docKind === "test" ? "test" : "worksheet"}. Pro adds the answer key with worked solutions.`}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }
