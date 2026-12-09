@@ -54,7 +54,7 @@ import { PDFDownloadLink, Document as PdfRendererDocument } from '@react-pdf/ren
 import type { DocumentProps } from '@react-pdf/renderer';
 import PdfDocument, { PdfVersionPages, AccommodationDividerPage } from './PdfDocument';
 import PdfPagePreview from './PdfPagePreview';
-import QuickStart, { type QuickDocKind } from './QuickStart';
+
 import { usePreviewVisit } from '../lib/previewVisit';
 import { EuclidEngine } from './EuclidEngine';
 import type { ClassicalGroup } from './EuclidEngine';
@@ -403,48 +403,6 @@ export default function WorksheetGenerator() {
   }, []);
   const isPro = account.plan === 'pro';
 
-  // ── Front door: quick start by default, the full wizard behind
-  // "All options". The choice is remembered per browser.
-  const [frontDoor, setFrontDoor] = useState<'quick' | 'wizard'>('quick');
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('euclid-front-door') === 'wizard') setFrontDoor('wizard');
-    } catch {
-      // Storage unavailable: stay on the quick start.
-    }
-  }, []);
-  const chooseAllOptions = () => {
-    setFrontDoor('wizard');
-    try {
-      localStorage.setItem('euclid-front-door', 'wizard');
-    } catch {
-      // The choice just will not persist.
-    }
-  };
-  const chooseQuickStart = () => {
-    setFrontDoor('quick');
-    try {
-      localStorage.setItem('euclid-front-door', 'quick');
-    } catch {
-      // The choice just will not persist.
-    }
-  };
-  // Quick start hands off to the wizard's Review step with sane defaults:
-  // the picked document kind (worksheet or test), the picked lessons at
-  // the picked count, key on (questions + worked for Pro, the style a
-  // parent can teach from).
-  const handleQuickGenerate = (ids: string[], perLesson: number, kind: QuickDocKind) => {
-    setSelectedTopicIds(ids);
-    setAdvancedCounts(false);
-    setTopicCounts({});
-    setCount(perLesson);
-    setDocType(kind);
-    setIncludeAnswerKey(true);
-    if (isPro) setKeyStyle('questions');
-    setStep(3);
-    setFrontDoor('wizard');
-  };
-
   // ── Taught shelf (saved to the teacher's account) ──
   // Every export adds its lessons on the server; the app keeps its own copy
   // in step so the shelf updates without a reload.
@@ -493,11 +451,8 @@ export default function WorksheetGenerator() {
   // ── Wizard step: 0 Format · 1 Topics · 2 Accommodations · 3 Review ──
   const [step, setStep] = useState(0);
   // The wordmark in the top corner is the home button: back to the
-  // quick-start front door, wizard reset to its first step. Picks and
-  // settings are kept, so "All options" re-enters where they left off
-  // only in content, not in step position.
+  // wizard's first step. Picks and settings are kept.
   const goHome = () => {
-    chooseQuickStart();
     setStep(0);
     try {
       window.scrollTo({ top: 0 });
@@ -1335,41 +1290,6 @@ export default function WorksheetGenerator() {
   const goToStep = (n: number) =>
     setStep(n > 1 && selectedTopicIds.length === 0 ? 1 : n);
 
-  if (frontDoor === 'quick') {
-    return (
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          flex: { xs: '1 0 auto', md: 1 },
-          minHeight: 0,
-          bgcolor: color.bg,
-          overflowY: 'auto',
-        }}
-      >
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: { xs: 2, md: 3 }, py: 1 }}>
-          <Box
-            component="button"
-            type="button"
-            onClick={goHome}
-            aria-label="Euclid Engine: back to the start"
-            title="Back to the start"
-            sx={{ background: 'none', border: 'none', p: 0, m: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' }}
-          >
-            <Typography sx={{ fontWeight: 800, fontSize: '1.125rem', letterSpacing: '-0.02em', whiteSpace: 'nowrap', lineHeight: 1.15 }}>
-              Euclid Engine
-            </Typography>
-            <Typography sx={{ fontSize: '0.75rem', color: color.textMuted, whiteSpace: 'nowrap', lineHeight: 1.2 }}>
-              Math worksheets that show their work
-            </Typography>
-          </Box>
-          <AccountControl account={account} onAccountChange={setAccount} open={signInOpen} setOpen={setSignInOpen} />
-        </Box>
-        <QuickStart onGenerate={handleQuickGenerate} onAllOptions={chooseAllOptions} isPro={isPro} />
-      </Box>
-    );
-  }
-
   return (
     <Box
       sx={{
@@ -1382,11 +1302,6 @@ export default function WorksheetGenerator() {
         bgcolor: color.bg,
       }}
     >
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: { xs: 2, md: 3 } }}>
-        <Button size="small" variant="text" onClick={chooseQuickStart} sx={{ fontSize: '0.75rem', color: color.textMuted }}>
-          Quick start
-        </Button>
-      </Box>
       <WizardTopbar
         step={step}
         goTo={goToStep}
