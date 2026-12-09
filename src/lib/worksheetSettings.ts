@@ -74,6 +74,42 @@ export function toOutputMode(docType: DocumentType): OutputMode {
   return 'Review'; // 'worksheet' → Review style (no step hints)
 }
 
+/** The document types that ARE a proof presentation choice. Picking one is
+ *  an explicit decision about how proofs print, so it always wins. */
+export const PROOF_DOC_TYPES: readonly DocumentType[] = [
+  'proof-two-column',
+  'proof-fill-reasons',
+  'proof-elements',
+  'proof-blank',
+];
+
+/** The geometry proof lessons. Their ids are the registry's addressing
+ *  scheme for the proof module (proofs-*); the Algebra 2 proof entries
+ *  (a2-p-*) render through a different card with no fill-reasons
+ *  presentation, so they are not included. */
+export function isProofEntry(entry: Pick<RegisteredEntry, 'id'>): boolean {
+  return entry.id.startsWith('proofs-');
+}
+
+/** The generation mode for one entry under a document type.
+ *
+ *  Standing rule (Trystan, Dec 9, 2026): proofs are ALWAYS
+ *  fill-in-the-blank by default. A proof entry generated under any
+ *  everyday document type (worksheet, guided notes, review, ...) would
+ *  otherwise come out as a complete or guided proof, and the teacher
+ *  would have to know to switch the format by hand. So proof entries
+ *  generate in 'Test' mode, which the proof module builds as
+ *  supply-reasons (statements printed, "Given" pre-filled, deduction
+ *  reasons blank), unless the teacher explicitly picked a proof flavor
+ *  above. Non-proof entries always follow the document type. */
+export function modeForEntry(
+  entry: Pick<RegisteredEntry, 'id'>,
+  docType: DocumentType,
+): OutputMode {
+  if (isProofEntry(entry) && !PROOF_DOC_TYPES.includes(docType)) return 'Test';
+  return toOutputMode(docType);
+}
+
 const clampCount = (n: number) => Math.min(MAX_COUNT, Math.max(MIN_COUNT, Math.floor(n)));
 
 /** Problems requested for one topic under these settings. */
@@ -97,7 +133,7 @@ export function generateModuleProblemSets(
   s: Pick<WorksheetSettings, 'docType' | 'seed' | 'count' | 'advancedCounts' | 'topicCounts' | 'difficulty' | 'wordProblems'>,
 ): MathProblem[][] {
   return entries.map((entry, i) =>
-    entry.generate(toOutputMode(s.docType), topicSeed(s.seed, i), {
+    entry.generate(modeForEntry(entry, s.docType), topicSeed(s.seed, i), {
       count: countForTopic(s, entry.id),
       difficulty: s.difficulty,
       wordProblems: s.wordProblems,
