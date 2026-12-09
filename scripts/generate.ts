@@ -10,7 +10,11 @@
 //   --list [query]    List lesson ids (optionally filtered) and exit.
 //   --count <n>       Problems per lesson (default 10).
 //   --doc <kind>      worksheet | test | review | guided-notes |
-//                     classical-notes | sat-practice (default worksheet).
+//                     classical-notes | sat-practice | proof-two-column |
+//                     proof-fill-reasons | proof-elements | proof-blank
+//                     (default worksheet). Proof lessons come out
+//                     fill-in-the-blank under every doc kind unless a
+//                     proof kind above is picked on purpose.
 //   --key <style>     none | answers | worked | questions (default answers).
 //                     "questions" is the questions + worked solutions key.
 //   --seed <n>        Problem seed (default 42). Change it for a fresh set.

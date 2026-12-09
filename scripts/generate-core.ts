@@ -16,7 +16,7 @@ import { CURRICULUM_REGISTRY } from "../src/modules/CurriculumRegistry";
 import { problemToQuestion } from "../src/core/types";
 import type { DocumentType } from "../src/core/types";
 import PdfDocument from "../src/components/PdfDocument";
-import { toOutputMode } from "../src/lib/worksheetSettings";
+import { modeForEntry } from "../src/lib/worksheetSettings";
 
 export const DOC_TYPES = [
   "worksheet",
@@ -25,6 +25,10 @@ export const DOC_TYPES = [
   "guided-notes",
   "classical-notes",
   "sat-practice",
+  "proof-two-column",
+  "proof-fill-reasons",
+  "proof-elements",
+  "proof-blank",
 ] as const;
 
 export type DocKind = (typeof DOC_TYPES)[number];
@@ -90,12 +94,13 @@ export async function generateWorksheetPdf(opts: GenerateOptions): Promise<Gener
   const difficulty = opts.difficulty ?? 2;
 
   const entries = opts.lessons.map(findEntry);
-  const mode = toOutputMode(doc as DocumentType);
 
   const problems: never[] = [];
   const perLesson: GenerateResult["perLesson"] = [];
   entries.forEach((entry, i) => {
-    const got = entry.generate(mode, seed + i * 101, {
+    // Same rule as the website (modeForEntry): proof lessons default to
+    // fill-in-the-blank unless a proof flavor was picked explicitly.
+    const got = entry.generate(modeForEntry(entry, doc as DocumentType), seed + i * 101, {
       count,
       difficulty,
       wordProblems: false,

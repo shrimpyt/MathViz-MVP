@@ -18,9 +18,16 @@ npm run generate -- --lesson ms6-3-3-equations-inequalities --doc test --seed 7 
 
 Options: `--lesson` (repeatable or comma-separated), `--count`
 (problems per lesson, default 10), `--doc` (worksheet, test, review,
-guided-notes, classical-notes, sat-practice), `--key` (none, answers,
-worked, questions), `--seed` (default 42; change it for a fresh set),
-`--difficulty` (1-3), `--title`, `--out` (default `./euclid-output/`).
+guided-notes, classical-notes, sat-practice, proof-two-column,
+proof-fill-reasons, proof-elements, proof-blank), `--key` (none,
+answers, worked, questions), `--seed` (default 42; change it for a
+fresh set), `--difficulty` (1-3), `--title`, `--out` (default
+`./euclid-output/`).
+
+Proof lessons (ids starting `proofs-`) always generate
+fill-in-the-blank (statements printed, reasons blank) unless a proof
+doc kind is picked on purpose, on the command line and over MCP alike,
+matching the website's default.
 
 ## Route 2: Claude over MCP
 
