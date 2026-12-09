@@ -9,7 +9,7 @@
 // (A search box used to sit at the top; Trystan cut it on Dec 8, 2026 so
 // the page stays focused on making worksheets and tests.)
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -80,6 +80,18 @@ export default function QuickStart({
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const generateRef = useRef<HTMLDivElement>(null);
+  const prevSelectedCount = useRef(0);
+
+  // On a phone the Generate block appears below the fold when a lesson is
+  // picked, which reads as "nothing happened". Bring it to the user the
+  // moment the first lesson lands.
+  useEffect(() => {
+    if (selected.length > 0 && prevSelectedCount.current === 0) {
+      generateRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+    prevSelectedCount.current = selected.length;
+  }, [selected.length]);
 
   const addLesson = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -187,7 +199,7 @@ export default function QuickStart({
       </Box>
 
       {selected.length > 0 && (
-        <Box sx={{ mt: 4, borderTop: `1px solid ${color.border}`, pt: 3 }}>
+        <Box ref={generateRef} sx={{ mt: 4, borderTop: `1px solid ${color.border}`, pt: 3, scrollMarginBottom: 24 }}>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
             {selected.map((id) => (
               <Chip key={id} label={titleOf(id)} onDelete={() => removeLesson(id)} />

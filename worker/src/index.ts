@@ -681,6 +681,51 @@ async function handleInviteRedeem(env: Env, req: Request): Promise<Response> {
   });
 }
 
+// ── Admin overview ───────────────────────────────────────────────────────────
+// One read for the owner's /admin page: every account and every invite.
+// Gated to the owner's own sign-in; there is no other admin surface, and
+// the page is unlisted. Emails are the only personal data it returns.
+
+const ADMIN_EMAILS = new Set(["trystan@tryolive.dev"]);
+
+async function handleAdminOverview(env: Env, req: Request): Promise<Response> {
+  const user = await sessionUser(env, req);
+  if (!user) return json(req, { error: "not signed in" }, 401);
+  if (!ADMIN_EMAILS.has(user.email.toLowerCase())) {
+    return json(req, { error: "forbidden" }, 403);
+  }
+  await ensureInvitesTable(env);
+  const userRows = await env.DB.prepare(
+    "SELECT id, email, plan, stripe_customer_id, subscription_status, current_period_end, founders, created_at FROM users ORDER BY created_at DESC",
+  ).all<UserRow & { created_at: number }>();
+  const inviteRows = await env.DB.prepare(
+    "SELECT note, max_uses, uses, expires_at, revoked, created_at FROM invites ORDER BY created_at DESC",
+  ).all<{
+    note: string;
+    max_uses: number;
+    uses: number;
+    expires_at: number;
+    revoked: number;
+    created_at: number;
+  }>();
+  return json(req, {
+    users: userRows.results.map((u) => ({
+      email: u.email,
+      plan: planOf(u),
+      founders: u.founders === 1,
+      createdAt: u.created_at,
+    })),
+    invites: inviteRows.results.map((i) => ({
+      note: i.note,
+      uses: i.uses,
+      maxUses: i.max_uses,
+      expiresAt: i.expires_at,
+      revoked: i.revoked === 1,
+      createdAt: i.created_at,
+    })),
+  });
+}
+
 // ── Saved worksheets (Pro library) ─────────────────────────────────────────
 // Each row is a worksheet's generator settings and seed (never the PDF), so
 // the app can rebuild the exact same worksheet and answer key. Saving is Pro
@@ -1198,6 +1243,8 @@ export default {
         return await handleFounders(env, req);
       if (req.method === "GET" && pathname.endsWith("/invite/check"))
         return await handleInviteCheck(env, req);
+      if (req.method === "GET" && pathname.endsWith("/admin/overview"))
+        return await handleAdminOverview(env, req);
       // Google sign-in is a pair of top-level navigations; the state cookie
       // and PKCE verifier tie them together, not the Origin header.
       if (req.method === "GET" && pathname.endsWith("/auth/google/start"))

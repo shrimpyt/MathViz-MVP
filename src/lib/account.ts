@@ -254,6 +254,46 @@ export async function redeemInvite(token: string): Promise<InviteClaim> {
   }
 }
 
+/** ── Admin overview (owner only) ───────────────────────────────────────────
+ *  Every account and every invite, for the /admin page. The Worker refuses
+ *  anyone but the owner's own sign-in; "forbidden" and "signed-out" let
+ *  the page explain itself instead of showing an empty table. */
+
+export interface AdminUser {
+  email: string;
+  plan: PlanTier;
+  founders: boolean;
+  createdAt: number;
+}
+
+export interface AdminInvite {
+  note: string;
+  uses: number;
+  maxUses: number;
+  expiresAt: number;
+  revoked: boolean;
+  createdAt: number;
+}
+
+export type AdminOverview =
+  | { status: "ok"; users: AdminUser[]; invites: AdminInvite[] }
+  | { status: "signed-out" }
+  | { status: "forbidden" }
+  | { status: "unavailable" };
+
+export async function fetchAdminOverview(): Promise<AdminOverview> {
+  try {
+    const res = await fetch(`${API_BASE}/admin/overview`, { credentials: "include" });
+    if (res.status === 401) return { status: "signed-out" };
+    if (res.status === 403) return { status: "forbidden" };
+    if (!res.ok) return { status: "unavailable" };
+    const body = (await res.json()) as { users: AdminUser[]; invites: AdminInvite[] };
+    return { status: "ok", users: body.users, invites: body.invites };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 /** Create a Stripe Checkout session and return its URL, or null. */
 export async function createCheckoutUrl(
   kind: CheckoutKind,
